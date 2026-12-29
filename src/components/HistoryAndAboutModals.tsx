@@ -65,10 +65,10 @@ export const HistoryModal: React.FC<HistoryModalProps> = ({ records, onClear, on
                   </div>
                   <span className="text-xs text-[#9c8e7c]">{new Date(rec.playedAt).toLocaleString()}</span>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-arabic text-[#d8cab4]">
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#d8cab4]">
                   {rec.characters.map((c, idx) => (
                     <span key={idx} className={c.alive ? '' : 'line-through opacity-55'}>
-                      {c.name} ({c.role}) · {c.voiceName}
+                      {c.name}{c.nationality ? ` (${c.nationality})` : ''} · {c.role} · {c.voiceName}
                     </span>
                   ))}
                 </div>
@@ -93,7 +93,7 @@ export const AboutModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <div className="flex items-start justify-between">
           <div>
             <h2 className="font-display text-2xl font-bold text-[#f4efe6]">About THE KILLER</h2>
-            <p className="mt-1 font-arabic text-sm text-[#e8b878]">لعبة الغموض والذكاء الاجتماعي بالعامية المصرية</p>
+            <p className="mt-1 text-sm text-[#e8b878]">Multicultural Social Deduction · 8 Countries Around One Table</p>
           </div>
           <button
             type="button"
@@ -107,16 +107,16 @@ export const AboutModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
         <div className="mt-5 space-y-4 text-sm leading-relaxed text-[#d4c7b3]">
           <p>
-            Every match seats a newly randomized cast of 8 adult Egyptian characters (male and female) around the parlor table. Two are secretly Killers, one is the Doctor, one is the Detective, and four are Civilians.
+            Every match generates a fresh cast of 8 characters from 8 different countries speaking naturally in their native languages and dialects — including Egyptian Arabic, Saudi Arabic, Moroccan Darija, American and British English, French, German, Spanish, Italian, and Japanese.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
             <div className="rounded-lg border border-white/10 bg-[#171313] p-3.5">
-              <p className="font-semibold text-[#e8b878]">Independent AI Agents</p>
-              <p className="mt-1 text-[#b8a995]">Each character tracks its own memories, suspicion scores, trust, and secret knowledge using natural Cairo Arabic dialogue.</p>
+              <p className="font-semibold text-[#e8b878]">Memory & Deduction Engine</p>
+              <p className="mt-1 text-[#b8a995]">Every character remembers prior statements, their own claims, contradictions, and voting history with strict role-bounded knowledge.</p>
             </div>
             <div className="rounded-lg border border-white/10 bg-[#171313] p-3.5">
-              <p className="font-semibold text-[#e8b878]">Multi-Model Gemini Voices</p>
-              <p className="mt-1 text-[#b8a995]">Supports capability-aware Gemini text and TTS voice synthesis with emotional delivery, vocal bursts, and lip-synced facial expressions.</p>
+              <p className="font-semibold text-[#e8b878]">Streaming Speech & Native Voices</p>
+              <p className="mt-1 text-[#b8a995]">Dialogue streams instantly into compact speaker bubbles while nationality-matched Gemini TTS audio plays asynchronously with lip-sync.</p>
             </div>
           </div>
         </div>

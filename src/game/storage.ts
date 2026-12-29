@@ -2,8 +2,8 @@ import { DEFAULT_CHARACTER_POOL, DEFAULT_SETTINGS } from './catalog';
 import { CharacterTemplate, GameSettings, MatchSummaryRecord } from './types';
 
 const KEYS = {
-  settings: 'the_killer_settings_v1',
-  characters: 'the_killer_characters_v1',
+  settings: 'the_killer_settings_v2',
+  characters: 'the_killer_characters_v2',
   history: 'the_killer_history_v1',
 };
 

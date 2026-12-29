@@ -52,7 +52,18 @@ export type VoiceAssignmentMode = 'manual' | 'automatic' | 'personality';
 
 export type TieBreakRule = 'revote' | 'no_elimination';
 
-export type CameraView = 'wide' | 'speaker' | 'closeup' | 'voting' | 'night';
+export type TextDirection = 'ltr' | 'rtl';
+
+export type CameraView =
+  | 'wide'
+  | 'speaker'
+  | 'closeup'
+  | 'accusation'
+  | 'reaction'
+  | 'voting'
+  | 'elimination'
+  | 'night'
+  | 'victory';
 
 export type FaceShape = 'oval' | 'square' | 'round' | 'angular' | 'heart';
 
@@ -103,9 +114,15 @@ export interface CharacterAppearance {
 
 export interface CharacterTemplate {
   id: string;
-  name: string; // Egyptian Arabic name
+  name: string;
   nameEn: string;
   gender: Gender;
+  nationality: string;
+  countryCode: string;
+  nativeLanguage: string;
+  languageCode: string;
+  textDirection: TextDirection;
+  dialectHint: string;
   appearance: CharacterAppearance;
   defaultPrimaryPersonality: PersonalityArchetypeId;
   defaultSecondaryPersonality: PersonalityArchetypeId;
@@ -116,6 +133,7 @@ export interface CharacterTemplate {
   volume: number; // 0.2 to 1.0
   expressiveness: number; // 0.2 to 1.0
   bio: string;
+  isCustom?: boolean;
 }
 
 export interface PersonalityArchetype {
@@ -168,11 +186,23 @@ export interface SpeechMetadata {
   emotion: Emotion;
   intensity: number; // 0.1 - 1.0
   speed: number; // 0.8 - 1.25
-  emphasis: string;
-  pauseMs: number;
+  emphasis?: string;
+  pauseMs?: number;
   deliveryStyle: string;
   vocalTag?: 'laugh' | 'gasp' | 'breath' | 'sigh' | 'none';
 }
+
+export type DialogueStance =
+  | 'accuse'
+  | 'defend'
+  | 'question'
+  | 'theory'
+  | 'joke'
+  | 'agree'
+  | 'claim_role'
+  | 'observation'
+  | 'reveal'
+  | 'neutral';
 
 export interface CharacterMemoryItem {
   round: number;
@@ -180,8 +210,10 @@ export interface CharacterMemoryItem {
   speakerId: string;
   speakerName: string;
   targetId?: string;
+  targetName?: string;
+  stance?: DialogueStance;
   summary: string;
-  type: 'statement' | 'accusation' | 'defense' | 'vote' | 'death' | 'investigation' | 'killer_plan' | 'contradiction';
+  type: 'statement' | 'accusation' | 'defense' | 'claim' | 'vote' | 'death' | 'investigation' | 'killer_plan' | 'contradiction';
   privateTo?: Role | 'killers';
 }
 
@@ -191,6 +223,12 @@ export interface MatchCharacter {
   name: string;
   nameEn: string;
   gender: Gender;
+  nationality: string;
+  countryCode: string;
+  nativeLanguage: string;
+  languageCode: string;
+  textDirection: TextDirection;
+  dialectHint: string;
   role: Role;
   alive: boolean;
   isHuman: boolean;
@@ -213,6 +251,9 @@ export interface MatchCharacter {
   };
   suspicionScores: Record<number, number>; // seatId -> 0..100
   trustScores: Record<number, number>; // seatId -> 0..100
+  ownClaims: string[]; // What this character said previously for self-consistency
+  suspectedKillers: number[]; // Current working theory
+  currentTheory: string; // Evolving private theory summary
   memories: CharacterMemoryItem[];
   privateNotes: string[];
   eliminatedRound?: number;
@@ -226,6 +267,9 @@ export interface DialogueEntry {
   speakerSeatId: number;
   speakerName: string;
   speakerGender: Gender;
+  textDirection?: TextDirection;
+  languageCode?: string;
+  stance?: DialogueStance;
   text: string;
   speech: SpeechMetadata;
   targetSeatId?: number;
@@ -304,6 +348,8 @@ export interface MatchSummaryRecord {
   characters: Array<{
     name: string;
     gender: Gender;
+    nationality?: string;
+    nativeLanguage?: string;
     role: Role;
     alive: boolean;
     voiceModel: string;

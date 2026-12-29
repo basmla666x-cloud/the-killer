@@ -6,6 +6,8 @@ import {
 } from './catalog';
 import {
   CharacterTemplate,
+  DialogueEntry,
+  DialogueStance,
   Emotion,
   GameMode,
   GameSettings,
@@ -29,33 +31,100 @@ export function shuffle<T>(items: T[], rng: RngFn = Math.random): T[] {
 }
 
 /**
- * Picks 8 characters ensuring a randomized male/female mix that NEVER excludes either gender.
- * Distribution varies across matches between 2M/6F, 3M/5F, 4M/4F, 5M/3F, 6M/2F.
+ * Picks 8 characters representing distinct countries (whenever >= count countries exist in pool)
+ * while maintaining a randomized, balanced male/female mix (never excluding either gender).
  */
 export function selectRandomizedCast(
   pool: CharacterTemplate[],
   count = 8,
   rng: RngFn = Math.random,
 ): CharacterTemplate[] {
-  const males = shuffle(pool.filter((c) => c.gender === 'male'), rng);
-  const females = shuffle(pool.filter((c) => c.gender === 'female'), rng);
-
-  if (males.length === 0 || females.length === 0 || pool.length <= count) {
+  if (pool.length <= count) {
     return shuffle(pool, rng).slice(0, count);
   }
 
-  // Randomize male count between max(2, count - females.length) and min(count - 2, males.length)
-  const minMales = Math.max(1, Math.min(2, males.length), count - females.length);
-  const maxMales = Math.min(males.length, Math.max(count - 2, count - females.length), count - 1);
-  const maleCount = minMales + Math.floor(rng() * Math.max(1, maxMales - minMales + 1));
-  const femaleCount = count - maleCount;
+  // Group pool by countryCode
+  const byCountry = new Map<string, CharacterTemplate[]>();
+  for (const ch of pool) {
+    const key = (ch.countryCode || 'XX').toUpperCase();
+    const list = byCountry.get(key) ?? [];
+    list.push(ch);
+    byCountry.set(key, list);
+  }
 
-  const picked = [...males.slice(0, maleCount), ...females.slice(0, femaleCount)];
-  // Fill any remainder if pool was skewed
-  if (picked.length < count) {
-    const usedIds = new Set(picked.map((p) => p.id));
-    const leftovers = shuffle(pool.filter((c) => !usedIds.has(c.id)), rng);
-    picked.push(...leftovers.slice(0, count - picked.length));
+  const allCountries = shuffle([...byCountry.keys()], rng);
+
+  // If we have enough distinct countries, pick 1 character per country with a balanced M/F mix
+  if (allCountries.length >= count) {
+    const chosenCountries = allCountries.slice(0, count);
+    const malesAvail = chosenCountries.filter((cc) =>
+      (byCountry.get(cc) ?? []).some((c) => c.gender === 'male'),
+    ).length;
+    const femalesAvail = chosenCountries.filter((cc) =>
+      (byCountry.get(cc) ?? []).some((c) => c.gender === 'female'),
+    ).length;
+
+    const minMales = Math.max(1, Math.min(2, malesAvail), count - femalesAvail);
+    const maxMales = Math.min(malesAvail, Math.max(count - 2, count - femalesAvail), count - 1);
+    const targetMales =
+      minMales <= maxMales
+        ? minMales + Math.floor(rng() * (maxMales - minMales + 1))
+        : Math.floor(count / 2);
+
+    // Countries that only have male or only have female must be assigned first
+    const fixedMale = chosenCountries.filter((cc) => {
+      const list = byCountry.get(cc) ?? [];
+      return list.some((c) => c.gender === 'male') && !list.some((c) => c.gender === 'female');
+    });
+    const fixedFemale = chosenCountries.filter((cc) => {
+      const list = byCountry.get(cc) ?? [];
+      return list.some((c) => c.gender === 'female') && !list.some((c) => c.gender === 'male');
+    });
+    const flexible = shuffle(
+      chosenCountries.filter((cc) => !fixedMale.includes(cc) && !fixedFemale.includes(cc)),
+      rng,
+    );
+
+    const remainingMalesNeeded = Math.max(0, Math.min(flexible.length, targetMales - fixedMale.length));
+    const maleCountries = new Set<string>([
+      ...fixedMale,
+      ...flexible.slice(0, remainingMalesNeeded),
+    ]);
+
+    const picked: CharacterTemplate[] = chosenCountries.map((cc) => {
+      const list = byCountry.get(cc) ?? [];
+      const desiredGender = maleCountries.has(cc) ? 'male' : 'female';
+      const matching = list.filter((c) => c.gender === desiredGender);
+      const source = matching.length > 0 ? matching : list;
+      return source[Math.floor(rng() * source.length)];
+    });
+
+    return shuffle(picked, rng);
+  }
+
+  // Fallback for pools with fewer than `count` countries: prioritize unique countries first, then M/F balance
+  const picked: CharacterTemplate[] = [];
+  const usedIds = new Set<string>();
+  let malesPicked = 0;
+  let femalesPicked = 0;
+
+  for (const cc of allCountries) {
+    if (picked.length >= count) break;
+    const list = shuffle(byCountry.get(cc) ?? [], rng);
+    const preferGender = malesPicked <= femalesPicked ? 'male' : 'female';
+    const candidate = list.find((c) => c.gender === preferGender) ?? list[0];
+    if (candidate) {
+      picked.push(candidate);
+      usedIds.add(candidate.id);
+      if (candidate.gender === 'male') malesPicked++;
+      else femalesPicked++;
+    }
+  }
+
+  const remaining = shuffle(pool.filter((c) => !usedIds.has(c.id)), rng);
+  for (const candidate of remaining) {
+    if (picked.length >= count) break;
+    picked.push(candidate);
   }
 
   return shuffle(picked, rng);
@@ -63,7 +132,7 @@ export function selectRandomizedCast(
 
 /**
  * Assigns standard 8-player Mafia roles: 2 Killers, 1 Doctor, 1 Detective, 4 Civilians.
- * Completely independent of gender and personality.
+ * Completely independent of gender, nationality, and personality.
  */
 export function assignRoles(
   seatCount: number,
@@ -132,7 +201,6 @@ export function assignVoiceAndModels(
   const textModels = getCompatibleTextModels(settings, registry);
   const ttsModels = getCompatibleTtsModels(settings, registry);
 
-  // Choose AI text model (strict capability check)
   let aiModel = textModels[index % textModels.length]?.id ?? 'gemini-3.5-flash-lite';
   if (
     character.preferredAiModel &&
@@ -144,7 +212,6 @@ export function assignVoiceAndModels(
     aiModel = fast?.id ?? textModels[0]?.id ?? aiModel;
   }
 
-  // Choose TTS voice model (strict capability check: never assign live-only or STT-only!)
   let voiceModel = ttsModels[index % ttsModels.length]?.id ?? 'gemini-3.8-flash-lite-tts';
   if (settings.voiceAssignmentMode === 'manual') {
     if (
@@ -158,13 +225,11 @@ export function assignVoiceAndModels(
   } else if (settings.voiceAssignmentMode === 'automatic') {
     voiceModel = ttsModels[index % ttsModels.length]?.id ?? voiceModel;
   } else {
-    // Personality-based: expressive personalities prefer gemini-3.8-flash-tts (vocal bursts)
     const expressiveSet: PersonalityArchetypeId[] = [
       'funny',
       'dramatic',
       'emotional',
       'aggressive',
-      'sarcastic' as PersonalityArchetypeId,
     ];
     const expressiveModel = ttsModels.find((m) => m.capabilities.vocalBursts);
     const fastModel = ttsModels.find((m) => m.id === 'gemini-3.8-flash-lite-tts');
@@ -175,7 +240,6 @@ export function assignVoiceAndModels(
     }
   }
 
-  // Choose voice identity (distinct per character when possible, respecting gender fit)
   let voiceName = character.preferredVoice;
   const isManualVoiceValid =
     settings.voiceAssignmentMode === 'manual' &&
@@ -225,8 +289,7 @@ export function createInitialMatch(options: {
   const usedVoices = new Set<string>();
 
   const characters: MatchCharacter[] = cast.map((tpl, seatId) => {
-    // Keep character's default personality 50% of time or randomize for fresh variety
-    const randomizePersonality = rng() < 0.55;
+    const randomizePersonality = rng() < 0.5;
     const shuffledTraits = shuffle(allTraits, rng);
     const primaryPersonality = randomizePersonality
       ? shuffledTraits[0]
@@ -251,8 +314,8 @@ export function createInitialMatch(options: {
     const trustScores: Record<number, number> = {};
     for (let s = 0; s < 8; s++) {
       if (s !== seatId) {
-        suspicionScores[s] = 20 + Math.floor(rng() * 16);
-        trustScores[s] = 42 + Math.floor(rng() * 18);
+        suspicionScores[s] = 20 + Math.floor(rng() * 14);
+        trustScores[s] = 44 + Math.floor(rng() * 16);
       }
     }
 
@@ -260,9 +323,15 @@ export function createInitialMatch(options: {
     return {
       seatId,
       templateId: tpl.id,
-      name: isHuman ? `أنت (${tpl.name})` : tpl.name,
+      name: isHuman ? `You (${tpl.nameEn})` : tpl.name,
       nameEn: isHuman ? `You (${tpl.nameEn})` : tpl.nameEn,
       gender: tpl.gender,
+      nationality: tpl.nationality || 'Egypt',
+      countryCode: tpl.countryCode || 'EG',
+      nativeLanguage: tpl.nativeLanguage || 'Egyptian Arabic',
+      languageCode: tpl.languageCode || 'ar-EG',
+      textDirection: tpl.textDirection || 'ltr',
+      dialectHint: tpl.dialectHint || 'Natural colloquial speech.',
       role: roles[seatId],
       alive: true,
       isHuman,
@@ -281,6 +350,9 @@ export function createInitialMatch(options: {
       suspicionScores,
       trustScores,
       memories: [],
+      ownClaims: [],
+      suspectedKillers: [],
+      currentTheory: '',
       privateNotes: [],
     };
   });
@@ -367,21 +439,143 @@ export function validateNightAction(
   return { valid: false, reason: 'Civilians do not have a night action.' };
 }
 
+function clampScore(v: number): number {
+  return Math.max(0, Math.min(100, Math.round(v)));
+}
+
+/**
+ * Records a public statement into every surviving character's memory,
+ * tracks the speaker's own claims & evolving killer theory, and applies suspicion/trust deltas.
+ */
+export function recordStatementMemory(
+  match: MatchState,
+  entry: DialogueEntry,
+  options?: {
+    stance?: DialogueStance;
+    theory?: string;
+    suspicionShift?: Array<{ seatId: number; delta: number }>;
+  },
+): MatchState {
+  const stance: DialogueStance = options?.stance ?? entry.stance ?? 'observation';
+  const targetChar = entry.targetSeatId !== undefined ? match.characters[entry.targetSeatId] : undefined;
+  const targetLabel = targetChar ? ` -> ${targetChar.nameEn}` : '';
+  const compactQuote = entry.text.length > 140 ? `${entry.text.slice(0, 137)}...` : entry.text;
+  const memoryType =
+    stance === 'accuse'
+      ? 'accusation'
+      : stance === 'defend'
+        ? 'defense'
+        : stance === 'claim_role'
+          ? 'claim'
+          : 'statement';
+
+  const characters = match.characters.map((ch) => {
+    if (!ch.alive) return ch;
+
+    let updated: MatchCharacter = { ...ch };
+
+    // Speaker records own claim and evolving theory
+    if (ch.seatId === entry.speakerSeatId) {
+      const claimLine = `R${entry.round} [${stance}${targetLabel}]: "${compactQuote}"`;
+      updated.ownClaims = [...ch.ownClaims.slice(-9), claimLine];
+
+      if (options?.theory && options.theory.trim()) {
+        updated.currentTheory = options.theory.trim().slice(0, 180);
+      }
+
+      if (options?.suspicionShift && options.suspicionShift.length > 0) {
+        const nextSusp = { ...ch.suspicionScores };
+        const nextTrust = { ...ch.trustScores };
+        for (const shift of options.suspicionShift) {
+          if (shift.seatId !== ch.seatId && match.characters[shift.seatId]?.alive) {
+            nextSusp[shift.seatId] = clampScore((nextSusp[shift.seatId] ?? 30) + shift.delta);
+            nextTrust[shift.seatId] = clampScore((nextTrust[shift.seatId] ?? 45) - Math.round(shift.delta * 0.6));
+          }
+        }
+        updated.suspicionScores = nextSusp;
+        updated.trustScores = nextTrust;
+      }
+
+      // Derive top 2 suspected killers from suspicion scores (excluding dead & self)
+      const ranked = match.characters
+        .filter((other) => other.alive && other.seatId !== ch.seatId)
+        .map((other) => ({ seatId: other.seatId, score: updated.suspicionScores[other.seatId] ?? 25 }))
+        .sort((a, b) => b.score - a.score);
+      updated.suspectedKillers = ranked
+        .filter((r) => r.score >= 42)
+        .slice(0, 2)
+        .map((r) => r.seatId);
+    } else if (targetChar && targetChar.seatId === ch.seatId && stance === 'accuse') {
+      // Being directly accused raises suspicion toward the accuser slightly
+      const nextSusp = { ...ch.suspicionScores };
+      const nextTrust = { ...ch.trustScores };
+      nextSusp[entry.speakerSeatId] = clampScore((nextSusp[entry.speakerSeatId] ?? 30) + 12);
+      nextTrust[entry.speakerSeatId] = clampScore((nextTrust[entry.speakerSeatId] ?? 45) - 10);
+      updated.suspicionScores = nextSusp;
+      updated.trustScores = nextTrust;
+    }
+
+    // All alive characters remember the public statement
+    updated.memories = [
+      ...ch.memories.slice(-23),
+      {
+        round: entry.round,
+        phase: entry.phase,
+        speakerId: String(entry.speakerSeatId),
+        speakerName: entry.speakerName,
+        targetId: targetChar ? String(targetChar.seatId) : undefined,
+        targetName: targetChar?.nameEn,
+        stance,
+        summary: `R${entry.round} ${entry.speakerName} [${stance}${targetLabel}]: "${compactQuote}"`,
+        type: memoryType,
+      },
+    ];
+
+    return updated;
+  });
+
+  return {
+    ...match,
+    characters,
+  };
+}
+
+export function summarizeVotingHistory(match: MatchState): string {
+  if (match.voteHistory.length === 0) return 'No completed votes yet.';
+  return match.voteHistory
+    .slice(-4)
+    .map((vr) => {
+      const pairs = Object.entries(vr.votes).map(([voterStr, targetId]) => {
+        const voter = match.characters[Number(voterStr)]?.nameEn ?? `#${voterStr}`;
+        const target = match.characters[targetId]?.nameEn ?? `#${targetId}`;
+        return `${voter}->${target}`;
+      });
+      const elim =
+        vr.eliminatedSeatId !== null
+          ? `Eliminated: ${match.characters[vr.eliminatedSeatId]?.nameEn}`
+          : vr.tiedSeatIds.length > 1
+            ? `Tie: ${vr.tiedSeatIds.map((id) => match.characters[id]?.nameEn).join('/')}`
+            : 'No elimination';
+      return `R${vr.round}${vr.isRevote ? ' (Revote)' : ''}: ${pairs.join(', ')} [${elim}]`;
+    })
+    .join('\n');
+}
+
 export function resolveNightPhase(match: MatchState): MatchState {
   const characters = match.characters.map((c) => ({ ...c }));
   const { killerTargetSeatId, doctorTargetSeatId, detectiveTargetSeatId } = match.nightActions;
 
   let killedSeatId: number | null = null;
   let savedSeatId: number | null = null;
-  let textAr = 'الليل عدّى بهدوء من غير ما حد يتأذي.';
-  let textEn = 'The night passed quietly without any casualties.';
+  let textAr = 'عدّت الليلة بهدوء بدون ضحايا.';
+  let textEn = 'Dawn breaks quietly. Nobody was killed last night.';
 
   if (killerTargetSeatId !== null && characters[killerTargetSeatId]?.alive) {
     if (doctorTargetSeatId === killerTargetSeatId) {
       savedSeatId = killerTargetSeatId;
-      const savedName = characters[savedSeatId].name;
-      textAr = `القاتل حاول يخلص على ${savedName} بالليل، لكن الدكتور لحقه وأنقذه في آخر لحظة!`;
-      textEn = `The killer attacked ${characters[savedSeatId].nameEn}, but the Doctor saved them just in time!`;
+      const savedName = characters[savedSeatId].nameEn;
+      textAr = `القاتل هاجم ${characters[savedSeatId].name}، لكن الدكتور أنقذه في اللحظة الأخيرة!`;
+      textEn = `A midnight attack hit ${savedName}, but the Doctor intervened just in time!`;
     } else {
       killedSeatId = killerTargetSeatId;
       characters[killedSeatId] = {
@@ -391,8 +585,8 @@ export function resolveNightPhase(match: MatchState): MatchState {
         eliminatedRound: match.round,
         eliminatedCause: 'murder',
       };
-      textAr = `للأسف صحينا الصبح على خبر وحش... ${characters[killedSeatId].name} اتقتل الليلة اللي فاتت!`;
-      textEn = `Tragic morning news... ${characters[killedSeatId].nameEn} was killed last night!`;
+      textAr = `${characters[killedSeatId].name} اتقتل الليلة اللي فاتت!`;
+      textEn = `Morning tragedy: ${characters[killedSeatId].nameEn} was killed during the night.`;
     }
   }
 
@@ -401,43 +595,59 @@ export function resolveNightPhase(match: MatchState): MatchState {
     const t = characters[detectiveTargetSeatId];
     detectiveResult = {
       targetSeatId: t.seatId,
-      targetName: t.name,
+      targetName: t.nameEn,
       isKiller: t.role === 'killer',
       round: match.round,
     };
   }
 
-  // Record public death memory (never revealing killer identity!)
   for (const ch of characters) {
     if (killedSeatId !== null) {
       ch.memories = [
-        ...ch.memories,
+        ...ch.memories.slice(-23),
         {
           round: match.round,
           phase: 'morning_announcement',
           speakerId: 'system',
-          speakerName: 'الراوي',
+          speakerName: 'Host',
           targetId: String(killedSeatId),
-          summary: `${characters[killedSeatId].name} اتقتل في الجولة ${match.round}`,
+          targetName: characters[killedSeatId].nameEn,
+          summary: `R${match.round}: ${characters[killedSeatId].nameEn} was murdered overnight.`,
           type: 'death',
         },
       ];
+    } else if (savedSeatId !== null) {
+      ch.memories = [
+        ...ch.memories.slice(-23),
+        {
+          round: match.round,
+          phase: 'morning_announcement',
+          speakerId: 'system',
+          speakerName: 'Host',
+          summary: `R${match.round}: An attack occurred overnight, but the Doctor saved the target.`,
+          type: 'statement',
+        },
+      ];
     }
+
     if (ch.role === 'detective' && detectiveResult) {
       ch.privateNotes = [
         ...ch.privateNotes,
         detectiveResult.isKiller
-          ? `سر (الجولة ${match.round}): فحصت ${detectiveResult.targetName} وطلع قاتل!`
-          : `سر (الجولة ${match.round}): فحصت ${detectiveResult.targetName} وطلع بريء.`,
+          ? `PRIVATE (R${match.round}): Investigated ${detectiveResult.targetName} (seat ${detectiveResult.targetSeatId}) -> CONFIRMED KILLER!`
+          : `PRIVATE (R${match.round}): Investigated ${detectiveResult.targetName} (seat ${detectiveResult.targetSeatId}) -> INNOCENT.`,
       ];
       ch.suspicionScores = { ...ch.suspicionScores };
       ch.trustScores = { ...ch.trustScores };
       if (detectiveResult.isKiller) {
         ch.suspicionScores[detectiveResult.targetSeatId] = 98;
         ch.trustScores[detectiveResult.targetSeatId] = 2;
+        if (!ch.suspectedKillers.includes(detectiveResult.targetSeatId)) {
+          ch.suspectedKillers = [detectiveResult.targetSeatId, ...ch.suspectedKillers].slice(0, 2);
+        }
       } else {
-        ch.suspicionScores[detectiveResult.targetSeatId] = 5;
-        ch.trustScores[detectiveResult.targetSeatId] = 92;
+        ch.suspicionScores[detectiveResult.targetSeatId] = 4;
+        ch.trustScores[detectiveResult.targetSeatId] = 94;
       }
     }
   }
@@ -469,7 +679,7 @@ export function buildDiscussionQueue(match: MatchState, rng: RngFn = Math.random
     alive.filter((c) => !detective || c.seatId !== detective.seatId),
     rng,
   );
-  // Detective can initiate discussion when alive
+  // Detective opens morning discussion when alive
   return detective ? [detective.seatId, ...others.map((o) => o.seatId)] : others.map((o) => o.seatId);
 }
 
@@ -507,7 +717,6 @@ export function tallyVotes(
     };
   }
 
-  // Tie case
   if (leaders.length > 1 && !isRevote && tieBreakRule === 'revote') {
     return {
       round: match.round,
@@ -540,16 +749,21 @@ export function applyVoteOutcome(match: MatchState, outcome: VoteRecord): MatchS
       eliminatedRound: match.round,
       eliminatedCause: 'vote',
     };
+    const voterList = Object.entries(outcome.votes)
+      .filter(([, targetId]) => targetId === victim.seatId)
+      .map(([voterStr]) => match.characters[Number(voterStr)]?.nameEn ?? `#${voterStr}`)
+      .join(', ');
     for (const ch of characters) {
       ch.memories = [
-        ...ch.memories,
+        ...ch.memories.slice(-23),
         {
           round: match.round,
           phase: 'vote_result',
           speakerId: 'system',
-          speakerName: 'التصويت',
+          speakerName: 'Vote',
           targetId: String(victim.seatId),
-          summary: `الأغلبية صوتت ضد ${victim.name} واتطرد في الجولة ${match.round}`,
+          targetName: victim.nameEn,
+          summary: `R${match.round}: ${victim.nameEn} was voted out (voted by: ${voterList}).`,
           type: 'vote',
         },
       ];
@@ -562,7 +776,10 @@ export function applyVoteOutcome(match: MatchState, outcome: VoteRecord): MatchS
     voteHistory: [...match.voteHistory, outcome],
     lastVoteOutcome: outcome,
     revoteCandidates: outcome.eliminatedSeatId === null && !outcome.isRevote ? outcome.tiedSeatIds : [],
-    phase: outcome.eliminatedSeatId === null && outcome.tiedSeatIds.length > 1 && !outcome.isRevote ? 'revote' : 'vote_result',
+    phase:
+      outcome.eliminatedSeatId === null && outcome.tiedSeatIds.length > 1 && !outcome.isRevote
+        ? 'revote'
+        : 'vote_result',
   };
 
   return outcome.eliminatedSeatId !== null ? applyVictoryCheck(nextState) : nextState;
@@ -580,15 +797,15 @@ export function checkVictoryCondition(match: MatchState): {
   if (aliveKillers.length === 0) {
     return {
       winner: 'civilians',
-      reasonAr: 'مبروك! الأبرياء قدروا يكشفوا ويخرجوا القاتلين الاتنين!',
-      reasonEn: 'Civilians win! Both Killers have been eliminated.',
+      reasonAr: 'الأبرياء كشفوا وخرجوا القاتلين الاتنين!',
+      reasonEn: 'Civilians win! Both Killers have been uncovered and eliminated.',
     };
   }
 
   if (aliveKillers.length >= aliveNonKillers.length) {
     return {
       winner: 'killers',
-      reasonAr: 'القتلة سيطروا على الترابيزة! عددهم بقى قد أو أكتر من الباقيين!',
+      reasonAr: 'القتلة سيطروا على الترابيزة!',
       reasonEn: 'Killers win! They now equal or outnumber the remaining players.',
     };
   }
@@ -625,8 +842,10 @@ export function computeContextualReactions(
     const arch = PERSONALITY_ARCHETYPES[ch.primaryPersonality];
 
     if (targetSeatId === ch.seatId) {
-      // Directly accused/targeted!
-      if (ch.primaryPersonality === 'aggressive' || speakerEmotion === 'angry') {
+      if (ch.role === 'killer' && ch.primaryPersonality !== 'aggressive') {
+        // Killers try to stay composed or wryly sarcastic when pressured
+        reactions[ch.seatId] = rng() < 0.5 ? 'calm' : 'sarcastic';
+      } else if (ch.primaryPersonality === 'aggressive' || speakerEmotion === 'angry') {
         reactions[ch.seatId] = 'angry';
       } else if (ch.primaryPersonality === 'funny' || ch.primaryPersonality === 'manipulative') {
         reactions[ch.seatId] = 'sarcastic';
@@ -641,21 +860,18 @@ export function computeContextualReactions(
     }
 
     const suspicionOfSpeaker = ch.suspicionScores[speakerSeatId] ?? 25;
-    if (speakerEmotion === 'laughing' && arch.aggressiveness < 0.6) {
-      reactions[ch.seatId] = rng() < 0.55 ? 'happy' : 'confused';
+    if (speakerEmotion === 'laughing' && arch.aggressiveness < 0.65) {
+      reactions[ch.seatId] = rng() < 0.6 ? 'happy' : 'sarcastic';
+    } else if (speakerEmotion === 'sarcastic') {
+      reactions[ch.seatId] = suspicionOfSpeaker > 55 ? 'suspicious' : rng() < 0.5 ? 'happy' : 'calm';
     } else if (speakerEmotion === 'angry') {
       reactions[ch.seatId] = suspicionOfSpeaker > 55 ? 'suspicious' : 'surprised';
     } else if (speakerEmotion === 'sad' || speakerEmotion === 'fearful') {
       reactions[ch.seatId] = ch.primaryPersonality === 'emotional' ? 'sad' : 'suspicious';
     } else if (suspicionOfSpeaker > 65) {
       reactions[ch.seatId] = 'suspicious';
-    } else if (ch.primaryPersonality === 'funny' && rng() < 0.35) {
-      reactions[ch.seatId] = 'sarcastic';
-    } else if (ch.primaryPersonality === 'observant') {
-      reactions[ch.seatId] = 'calm';
     } else {
-      const pick = arch.preferredEmotions[Math.floor(rng() * arch.preferredEmotions.length)];
-      reactions[ch.seatId] = pick ?? 'calm';
+      reactions[ch.seatId] = 'calm';
     }
   }
   return reactions;
@@ -673,16 +889,17 @@ export function chooseFallbackAiVote(
     if (voter.role === 'killer' && ch.role === 'killer') return false;
     return true;
   });
-  const fallbackPool = validCandidates.length > 0
-    ? validCandidates
-    : match.characters.filter((c) => c.alive && c.seatId !== voter.seatId).map((c) => c.seatId);
+  const fallbackPool =
+    validCandidates.length > 0
+      ? validCandidates
+      : match.characters.filter((c) => c.alive && c.seatId !== voter.seatId).map((c) => c.seatId);
 
   if (fallbackPool.length === 0) return voter.seatId;
 
   let best = fallbackPool[0];
   let bestScore = -999;
   for (const targetId of fallbackPool) {
-    const noise = rng() * 20;
+    const noise = rng() * 14;
     const score = (voter.suspicionScores[targetId] ?? 30) - (voter.trustScores[targetId] ?? 40) * 0.4 + noise;
     if (score > bestScore) {
       bestScore = score;
@@ -694,6 +911,7 @@ export function chooseFallbackAiVote(
 
 /**
  * Strips private fields so a character's reasoning prompt NEVER sees unauthorized secrets.
+ * Keeps context compact and structured for fast, intelligent low-latency streaming.
  */
 export function buildAgentPublicAndPrivateContext(
   match: MatchState,
@@ -702,10 +920,22 @@ export function buildAgentPublicAndPrivateContext(
   const actor = match.characters[seatId];
   const aliveList = match.characters
     .filter((c) => c.alive)
-    .map((c) => ({ seatId: c.seatId, name: c.name, gender: c.gender }));
+    .map((c) => ({
+      seatId: c.seatId,
+      name: c.nameEn,
+      nativeName: c.name,
+      gender: c.gender,
+      nationality: c.nationality,
+      nativeLanguage: c.nativeLanguage,
+    }));
   const deadList = match.characters
     .filter((c) => !c.alive)
-    .map((c) => ({ seatId: c.seatId, name: c.name, cause: c.eliminatedCause, round: c.eliminatedRound }));
+    .map((c) => ({
+      seatId: c.seatId,
+      name: c.nameEn,
+      cause: c.eliminatedCause,
+      round: c.eliminatedRound,
+    }));
 
   const partnerKiller =
     actor.role === 'killer'
@@ -717,31 +947,58 @@ export function buildAgentPublicAndPrivateContext(
     phase: match.phase,
     self: {
       seatId: actor.seatId,
-      name: actor.name,
+      name: actor.nameEn,
+      nativeName: actor.name,
       gender: actor.gender,
+      nationality: actor.nationality,
+      countryCode: actor.countryCode,
+      nativeLanguage: actor.nativeLanguage,
+      languageCode: actor.languageCode,
+      textDirection: actor.textDirection,
+      dialectHint: actor.dialectHint,
       role: actor.role,
       primaryPersonality: actor.primaryPersonality,
       secondaryPersonality: actor.secondaryPersonality,
       partnerKiller: partnerKiller
-        ? { seatId: partnerKiller.seatId, name: partnerKiller.name, alive: partnerKiller.alive }
+        ? { seatId: partnerKiller.seatId, name: partnerKiller.nameEn, alive: partnerKiller.alive }
         : null,
-      privateNotes: actor.privateNotes,
-      memories: actor.memories.slice(-12),
+      privateNotes: actor.privateNotes.slice(-6),
+      ownClaims: actor.ownClaims.slice(-5),
+      suspectedKillers: actor.suspectedKillers.map((id) => ({
+        seatId: id,
+        name: match.characters[id]?.nameEn ?? `#${id}`,
+        suspicion: actor.suspicionScores[id] ?? 50,
+      })),
+      currentTheory: actor.currentTheory,
+      memories: actor.memories.slice(-10).map((m) => m.summary),
       suspicionScores: actor.suspicionScores,
       trustScores: actor.trustScores,
     },
     alivePlayers: aliveList,
     eliminatedPlayers: deadList,
-    recentPublicDialogue: match.dialogueLog.slice(-10).map((d) => ({
-      speaker: d.speakerName,
-      seatId: d.speakerSeatId,
-      text: d.text,
-      emotion: d.speech.emotion,
-      targetSeatId: d.targetSeatId,
-    })),
+    votingHistorySummary: summarizeVotingHistory(match),
+    recentPublicDialogue: match.dialogueLog.slice(-8).map((d) => {
+      const sp = match.characters[d.speakerSeatId];
+      const tgt = d.targetSeatId !== undefined ? match.characters[d.targetSeatId] : undefined;
+      return {
+        round: d.round,
+        speaker: sp?.nameEn ?? d.speakerName,
+        nationality: sp?.nationality ?? '',
+        language: sp?.nativeLanguage ?? '',
+        seatId: d.speakerSeatId,
+        text: d.text,
+        emotion: d.speech.emotion,
+        stance: d.stance ?? 'observation',
+        targetSeatId: d.targetSeatId,
+        targetName: tgt?.nameEn,
+      };
+    }),
     killerPrivateChat:
       actor.role === 'killer'
-        ? match.killerChatLog.slice(-6).map((d) => ({ speaker: d.speakerName, text: d.text }))
+        ? match.killerChatLog.slice(-5).map((d) => ({
+            speaker: match.characters[d.speakerSeatId]?.nameEn ?? d.speakerName,
+            text: d.text,
+          }))
         : [],
   };
 }

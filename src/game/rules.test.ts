@@ -4,11 +4,14 @@ import {
   applyVoteOutcome,
   assignRoles,
   buildAgentPublicAndPrivateContext,
+  buildDiscussionQueue,
   checkVictoryCondition,
   computeContextualReactions,
   createInitialMatch,
+  recordStatementMemory,
   resolveNightPhase,
   selectRandomizedCast,
+  summarizeVotingHistory,
   tallyVotes,
   validateNightAction,
 } from './rules';
@@ -22,11 +25,16 @@ function seededRng(seed: number): () => number {
   };
 }
 
-test('random character cast always includes both male and female characters across matches', () => {
+test('random multicultural cast selects 8 distinct countries with balanced M/F mix across matches', () => {
   const seenDistributions = new Set<string>();
+  const seenCountries = new Set<string>();
   for (let i = 1; i <= 25; i++) {
     const cast = selectRandomizedCast(DEFAULT_CHARACTER_POOL, 8, seededRng(i * 1337));
     assert.equal(cast.length, 8);
+    const countries = new Set(cast.map((c) => c.countryCode));
+    assert.equal(countries.size, 8, `Expected 8 unique countries, got ${[...countries].join(', ')}`);
+    countries.forEach((cc) => seenCountries.add(cc));
+
     const males = cast.filter((c) => c.gender === 'male').length;
     const females = cast.filter((c) => c.gender === 'female').length;
     assert.ok(males >= 2, `Expected at least 2 males, got ${males}`);
@@ -34,6 +42,7 @@ test('random character cast always includes both male and female characters acro
     seenDistributions.add(`${males}M/${females}F`);
   }
   assert.ok(seenDistributions.size >= 3, `Expected varied gender mixes, got ${[...seenDistributions].join(', ')}`);
+  assert.ok(seenCountries.size >= 9, `Expected rich country rotation, got ${[...seenCountries].join(', ')}`);
 });
 
 test('roles are always 2 killers, 1 doctor, 1 detective, 4 civilians and respect human role choice', () => {
@@ -63,14 +72,65 @@ test('capability-aware assignment never assigns live-only or STT-only models to 
   }
 });
 
-test('night resolution handles doctor save vs successful murder and updates detective private notes only', () => {
+test('structured memory tracks own claims, accusations, theories, and voting patterns without leaking secrets', () => {
+  let match = createInitialMatch({ mode: 'spectator', settings: DEFAULT_SETTINGS, rng: seededRng(101) });
+  const speaker = match.characters[1];
+  const target = match.characters[3];
+
+  match = recordStatementMemory(
+    match,
+    {
+      id: 'd1',
+      round: 1,
+      phase: 'discussion_1',
+      speakerSeatId: speaker.seatId,
+      speakerName: speaker.nameEn,
+      speakerGender: speaker.gender,
+      targetSeatId: target.seatId,
+      text: `${target.nameEn} avoided answering why they stayed silent.`,
+      speech: {
+        emotion: 'suspicious',
+        intensity: 0.7,
+        speed: 1,
+        deliveryStyle: 'probing',
+        vocalTag: 'none',
+      },
+      stance: 'accuse',
+      isPrivate: false,
+      visibility: 'public',
+      timestamp: Date.now(),
+    },
+    {
+      stance: 'accuse',
+      theory: `${target.nameEn} is deflecting.`,
+      suspicionShift: [{ seatId: target.seatId, delta: 28 }],
+    },
+  );
+
+  assert.equal(match.characters[speaker.seatId].ownClaims.length, 1);
+  assert.equal(match.characters[speaker.seatId].currentTheory, `${target.nameEn} is deflecting.`);
+  assert.ok(match.characters[speaker.seatId].suspicionScores[target.seatId] >= 48);
+  assert.ok(match.characters[target.seatId].memories.length === 1);
+  assert.ok(match.characters[target.seatId].suspicionScores[speaker.seatId] > 25);
+
+  const voteRec = tallyVotes(match, { 0: 3, 1: 3, 2: 3, 4: 1 }, false, 'revote');
+  match = applyVoteOutcome(match, voteRec);
+  const summary = summarizeVotingHistory(match);
+  assert.ok(summary.includes('R1:'));
+  assert.ok(summary.includes(`Eliminated: ${match.characters[3].nameEn}`));
+
+  const ctx = buildAgentPublicAndPrivateContext(match, 1);
+  assert.equal(ctx.self.ownClaims.length, 1);
+  assert.ok(ctx.votingHistorySummary.includes('R1:'));
+});
+
+test('detective opens morning discussion when alive and night secrets stay strictly isolated', () => {
   let match = createInitialMatch({ mode: 'spectator', settings: DEFAULT_SETTINGS, rng: seededRng(99) });
   const killers = match.characters.filter((c) => c.role === 'killer');
   const doctor = match.characters.find((c) => c.role === 'doctor')!;
   const detective = match.characters.find((c) => c.role === 'detective')!;
   const civilian = match.characters.find((c) => c.role === 'civilian')!;
 
-  // Doctor saves killer's target
   match.nightActions.killerTargetSeatId = civilian.seatId;
   match.nightActions.doctorTargetSeatId = civilian.seatId;
   match.nightActions.detectiveTargetSeatId = killers[0].seatId;
@@ -81,17 +141,17 @@ test('night resolution handles doctor save vs successful murder and updates dete
   assert.equal(savedResult.lastNightReport?.killedSeatId, null);
   assert.equal(savedResult.nightActions.detectiveResult?.isKiller, true);
 
-  // Secret isolation: civilian context never sees detective notes or killer chat
+  const queue = buildDiscussionQueue(savedResult, seededRng(3));
+  assert.equal(queue[0], detective.seatId, 'Detective should open morning discussion when alive');
+
   const civCtx = buildAgentPublicAndPrivateContext(savedResult, civilian.seatId);
   assert.equal(civCtx.self.partnerKiller, null);
   assert.equal(civCtx.self.privateNotes.length, 0);
   assert.equal(civCtx.killerPrivateChat.length, 0);
 
-  // Detective context sees own investigation note
   const detCtx = buildAgentPublicAndPrivateContext(savedResult, detective.seatId);
   assert.equal(detCtx.self.privateNotes.length, 1);
 
-  // Doctor self-save validation check
   const noSelf = validateNightAction(match, doctor.seatId, doctor.seatId, {
     ...DEFAULT_SETTINGS,
     doctorSelfSaveAllowed: false,
@@ -100,7 +160,7 @@ test('night resolution handles doctor save vs successful murder and updates dete
 });
 
 test('voting tie triggers revote and victory conditions trigger accurately', () => {
-  let match = createInitialMatch({ mode: 'spectator', settings: DEFAULT_SETTINGS, rng: seededRng(123) });
+  const match = createInitialMatch({ mode: 'spectator', settings: DEFAULT_SETTINGS, rng: seededRng(123) });
   const tieVotes: Record<number, number> = { 0: 2, 1: 2, 3: 4, 5: 4 };
   const tieOutcome = tallyVotes(match, tieVotes, false, 'revote');
   assert.equal(tieOutcome.eliminatedSeatId, null);
@@ -109,14 +169,12 @@ test('voting tie triggers revote and victory conditions trigger accurately', () 
   const afterTie = applyVoteOutcome(match, tieOutcome);
   assert.equal(afterTie.phase, 'revote');
 
-  // Civilians win when both killers eliminated
   const allKillersDead = {
     ...match,
     characters: match.characters.map((c) => (c.role === 'killer' ? { ...c, alive: false } : c)),
   };
   assert.equal(checkVictoryCondition(allKillersDead).winner, 'civilians');
 
-  // Killers win when killers >= non-killers
   const killerSeats = match.characters.filter((c) => c.role === 'killer').map((c) => c.seatId);
   const nonKillers = match.characters.filter((c) => c.role !== 'killer').map((c) => c.seatId);
   const endgame = {
@@ -133,7 +191,7 @@ test('voting tie triggers revote and victory conditions trigger accurately', () 
 test('contextual listening reactions produce distinct reactions for accused vs observers', () => {
   const match = createInitialMatch({ mode: 'spectator', settings: DEFAULT_SETTINGS, rng: seededRng(55) });
   const reactions = computeContextualReactions(match, 0, 2, 'angry', seededRng(12));
-  assert.equal(reactions[0], undefined); // speaker excluded
-  assert.ok(reactions[2] !== undefined); // accused reacts
+  assert.equal(reactions[0], undefined);
+  assert.ok(reactions[2] !== undefined);
   assert.equal(Object.keys(reactions).length, 7);
 });

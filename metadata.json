@@ -1,0 +1,6 @@
+{
+  "name": "THE KILLER — AI Social Deduction",
+  "description": "Cinematic 8-character AI social deduction mystery game set around a dark Cairo parlor table with Egyptian Arabic dialogue, emotional Gemini voices, and animated character reactions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

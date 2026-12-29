@@ -59,7 +59,7 @@ export async function discoverModels(): Promise<DiscoveryResponse> {
 
 export async function testTextModel(
   modelId: string,
-  nativeLanguage = 'Egyptian Arabic',
+  nativeLanguage = 'اللهجة المصرية',
 ): Promise<{
   ok: boolean;
   latencyMs?: number;
@@ -295,11 +295,9 @@ export async function requestKillerChat(
     }
   }
 
-  const targetName = match.characters[fallbackTarget]?.nameEn ?? 'them';
+  const targetName = match.characters[fallbackTarget]?.name ?? 'اللاعب ده';
   return {
-    message: killer.languageCode.startsWith('ar')
-      ? `خلينا نشيل ${targetName} الليلة قبل ما يربط الخيوط.`
-      : `Let's take out ${targetName} tonight before they connect the dots.`,
+    message: `خلينا نشيل ${targetName} الليلة قبل ما يربط الخيوط ببعض.`,
     targetSeatId: fallbackTarget,
     emotion: 'suspicious',
   };
@@ -432,15 +430,19 @@ export async function synthesizeVoice(params: {
 
 function fallbackVoteReason(languageCode: string, targetName: string): string {
   switch (languageCode) {
-    case 'ar-EG': return `تغييرات ${targetName} في الكلام مش مريحاني خالص.`;
+    case 'ar-EG': return `تغييرات ${targetName} في الكلام من أول الجولة مش مريحاني خالص.`;
     case 'ar-SA': return `كلام ${targetName} وتناقضه هو أوضح شي عندي الحين.`;
-    case 'ar-MA': return `${targetName} ما كانش واضح، صوتي ضدو دابا.`;
-    case 'fr-FR': return `Les réponses de ${targetName} ne collent pas du tout.`;
-    case 'de-DE': return `${targetName} weicht jeder direkten Frage aus.`;
-    case 'es-ES': return `Algo en el argumento de ${targetName} no encaja.`;
-    case 'it-IT': return `Il silenzio di ${targetName} mi puzza parecchio.`;
-    case 'ja-JP': return `${targetName}の言い分にずっと違和感がある。`;
-    default: return `${targetName}'s story shifted the second pressure hit.`;
+    case 'ar-JO': return `حكي ${targetName} متناقض كثير ومش راكب على بعضه بالمرة.`;
+    case 'ar-LB': return `لف ودوران ${targetName} أول ما انفتح السؤال خلاني أشك فيه.`;
+    case 'ar-SY': return `سكوت ${targetName} وقت الضغط وبعدين تغيير رأيه ما بيطمن.`;
+    case 'ar-KW': return `ردود ${targetName} كلها تهرب، صوتي ضده هالجولة.`;
+    case 'ar-MA': return `${targetName} ما كانش واضح وبدّل هضرتو، صوتي ضدو دابا.`;
+    case 'ar-IQ': return `حجي ${targetName} مو ثابت أبد وكل شوية يغير موقفه.`;
+    case 'ar-PS': return `تناقض ${targetName} بين أول الجولة وهلق واضح كثير.`;
+    case 'ar-DZ': return `${targetName} راه يتهرب من السؤال، صوتي عليه هاد الدور.`;
+    case 'ar-TN': return `${targetName} بدّل رايو في آخر دقيقة وهذا مش منطقي.`;
+    case 'ar-AE': return `رمسة ${targetName} ما تطابق اللي قاله قبل، أصوت ضده.`;
+    default: return `تغييرات ${targetName} في الكلام وتناقضه واضح جداً.`;
   }
 }
 
@@ -452,24 +454,26 @@ function buildMultilingualFallback(
   const others = match.characters.filter((c) => c.alive && c.seatId !== character.seatId);
   const target = others[Math.floor(Math.random() * others.length)];
   const p = PERSONALITY_ARCHETYPES[character.primaryPersonality];
-  const t = target?.nameEn ?? 'everyone';
+  const t = target?.name ?? 'يا جماعة';
 
   const linesByLang: Record<string, string> = {
-    'ar-EG': `استنى يا ${t}، إنت غيرت كلامك أول ما الناس بدأت تسأل!`,
-    'ar-SA': `يا ${t}، ليش صرت تتهرب أول ما جا طاري التصويت؟`,
-    'ar-MA': `بلاتي أ ${t}، علاش بدلتي هضرتك دابا بالضبط؟`,
-    'en-US': `Funny how ${t} only speaks up once someone puts them on the spot.`,
-    'en-GB': `Convenient silence from ${t}—care to explain where you stood last round?`,
-    'fr-FR': `C'est drôle, ${t}, tu esquives la question depuis le début.`,
-    'de-DE': `Interessant, ${t}—kaum wird es konkret, wirst du plötzlich still.`,
-    'es-ES': `Qué casualidad, ${t}, que justo ahora quieras cambiar de tema.`,
-    'it-IT': `Strano, ${t}, cambi versione appena qualcuno ti guarda dritto.`,
-    'ja-JP': `ねえ、${t}。急に黙り込んだのは何か理由があるの？`,
+    'ar-EG': `استنى بس يا ${t}، إنت غيرت كلامك أول ما الناس بدأت تسأل بجد!`,
+    'ar-SA': `يا ${t}، وش السالفة؟ ليش صرت تتهرب أول ما جا طاري التصويت؟`,
+    'ar-JO': `يا زلمة ${t}، قبل شوي حكيت غير هيك، شو اللي تغير فجأة؟`,
+    'ar-LB': `لحظة شوي يا ${t}، ليش عم تلف وتدور كل ما حدا سألك؟`,
+    'ar-SY': `لك دقيقة يا ${t}، سكوتك أول الجولة وبعدين هجومك فجأة ما بيطمن!`,
+    'ar-KW': `يا معود ${t}، عطنا الصج ولا تقط التهمة على غيرك وانت ساكت.`,
+    'ar-MA': `بلاتي أ ${t}، علاش بدلتي هضرتك دابا بالضبط فاش سولناك؟`,
+    'ar-IQ': `لك ${t}، هذا الحجي مو مال قبل شوية، شكو غيرت رأيك بهالسرعة؟`,
+    'ar-PS': `استنى علي يا ${t}، موقفك قبل دقيقة عكس كلامك هلق تماماً!`,
+    'ar-DZ': `اصبر دقيقة يا ${t}، هضرتك فيها إنّ، علاش هربت من الجواب؟`,
+    'ar-TN': `استنى شوية يا ${t}، كلامك توا غريب برشا وما يركبش مع قبل.`,
+    'ar-AE': `يا ريال ${t}، رمستك الحين غير عن قبل، وضح لنا شو السالفة؟`,
   };
 
   const emotion: Emotion = p.preferredEmotions[0] ?? 'suspicious';
   return {
-    dialogue: linesByLang[character.languageCode] ?? linesByLang['en-US'],
+    dialogue: linesByLang[character.languageCode] ?? linesByLang['ar-EG'],
     speech: {
       emotion,
       intensity: 0.72,

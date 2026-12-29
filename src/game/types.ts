@@ -217,6 +217,13 @@ export interface CharacterMemoryItem {
   privateTo?: Role | 'killers';
 }
 
+export interface StrategicMemory {
+  keyEvidence: string[]; // High-signal facts (e.g. R1 kill, doctor save, major claim)
+  contradictions: string[]; // Detected inconsistencies/reversals between statements and votes
+  alliances: string[]; // Observed voting alignments or mutual defenses
+  suspectNotes: Record<number, string>; // Per-seat concise assessment
+}
+
 export interface MatchCharacter {
   seatId: number; // 0..7
   templateId: string;
@@ -254,7 +261,8 @@ export interface MatchCharacter {
   ownClaims: string[]; // What this character said previously for self-consistency
   suspectedKillers: number[]; // Current working theory
   currentTheory: string; // Evolving private theory summary
-  memories: CharacterMemoryItem[];
+  memories: CharacterMemoryItem[]; // Layer 1: Short-term exact dialogue/event memory
+  strategicMemory: StrategicMemory; // Layer 2: Compact strategic evidence, contradictions & relationships
   privateNotes: string[];
   eliminatedRound?: number;
   eliminatedCause?: 'murder' | 'vote';
@@ -386,6 +394,7 @@ export interface MatchState {
   currentDialogue: DialogueEntry | null;
   dialogueLog: DialogueEntry[];
   killerChatLog: DialogueEntry[];
+  matchSummary: string; // Compact rolling public match summary shared across rounds
   votes: Record<number, number>;
   voteHistory: VoteRecord[];
   revoteCandidates: number[];

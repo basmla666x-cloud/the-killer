@@ -323,15 +323,15 @@ export function createInitialMatch(options: {
     return {
       seatId,
       templateId: tpl.id,
-      name: isHuman ? `You (${tpl.nameEn})` : tpl.name,
-      nameEn: isHuman ? `You (${tpl.nameEn})` : tpl.nameEn,
+      name: isHuman ? `أنت (${tpl.name})` : tpl.name,
+      nameEn: isHuman ? `أنت (${tpl.name})` : tpl.name,
       gender: tpl.gender,
-      nationality: tpl.nationality || 'Egypt',
+      nationality: tpl.nationality || 'مصر',
       countryCode: tpl.countryCode || 'EG',
-      nativeLanguage: tpl.nativeLanguage || 'Egyptian Arabic',
+      nativeLanguage: tpl.nativeLanguage || 'اللهجة المصرية',
       languageCode: tpl.languageCode || 'ar-EG',
-      textDirection: tpl.textDirection || 'ltr',
-      dialectHint: tpl.dialectHint || 'Natural colloquial speech.',
+      textDirection: 'rtl',
+      dialectHint: tpl.dialectHint || 'لهجة عربية محلية طبيعية.',
       role: roles[seatId],
       alive: true,
       isHuman,
@@ -350,6 +350,12 @@ export function createInitialMatch(options: {
       suspicionScores,
       trustScores,
       memories: [],
+      strategicMemory: {
+        keyEvidence: [],
+        contradictions: [],
+        alliances: [],
+        suspectNotes: {},
+      },
       ownClaims: [],
       suspectedKillers: [],
       currentTheory: '',
@@ -379,6 +385,7 @@ export function createInitialMatch(options: {
     currentDialogue: null,
     dialogueLog: [],
     killerChatLog: [],
+    matchSummary: '',
     votes: {},
     voteHistory: [],
     revoteCandidates: [],
@@ -474,10 +481,10 @@ export function recordStatementMemory(
 
     let updated: MatchCharacter = { ...ch };
 
-    // Speaker records own claim and evolving theory
+    // Speaker records own claim, evolving theory & suspect note
     if (ch.seatId === entry.speakerSeatId) {
-      const claimLine = `R${entry.round} [${stance}${targetLabel}]: "${compactQuote}"`;
-      updated.ownClaims = [...ch.ownClaims.slice(-9), claimLine];
+      const claimLine = `ج${entry.round} [${stance}${targetLabel}]: "${compactQuote}"`;
+      updated.ownClaims = [...ch.ownClaims.slice(-7), claimLine];
 
       if (options?.theory && options.theory.trim()) {
         updated.currentTheory = options.theory.trim().slice(0, 180);
@@ -496,7 +503,6 @@ export function recordStatementMemory(
         updated.trustScores = nextTrust;
       }
 
-      // Derive top 2 suspected killers from suspicion scores (excluding dead & self)
       const ranked = match.characters
         .filter((other) => other.alive && other.seatId !== ch.seatId)
         .map((other) => ({ seatId: other.seatId, score: updated.suspicionScores[other.seatId] ?? 25 }))
@@ -506,7 +512,6 @@ export function recordStatementMemory(
         .slice(0, 2)
         .map((r) => r.seatId);
     } else if (targetChar && targetChar.seatId === ch.seatId && stance === 'accuse') {
-      // Being directly accused raises suspicion toward the accuser slightly
       const nextSusp = { ...ch.suspicionScores };
       const nextTrust = { ...ch.trustScores };
       nextSusp[entry.speakerSeatId] = clampScore((nextSusp[entry.speakerSeatId] ?? 30) + 12);
@@ -515,28 +520,80 @@ export function recordStatementMemory(
       updated.trustScores = nextTrust;
     }
 
-    // All alive characters remember the public statement
+    // Layer 1: Short-term exact dialogue memory (compact rolling window)
     updated.memories = [
-      ...ch.memories.slice(-23),
+      ...ch.memories.slice(-11),
       {
         round: entry.round,
         phase: entry.phase,
         speakerId: String(entry.speakerSeatId),
         speakerName: entry.speakerName,
         targetId: targetChar ? String(targetChar.seatId) : undefined,
-        targetName: targetChar?.nameEn,
+        targetName: targetChar?.name,
         stance,
-        summary: `R${entry.round} ${entry.speakerName} [${stance}${targetLabel}]: "${compactQuote}"`,
+        summary: `ج${entry.round} ${entry.speakerName} [${stance}${targetLabel}]: "${compactQuote}"`,
         type: memoryType,
       },
     ];
 
+    // Layer 2: Strategic memory (detect contradictions, alliances, key evidence!)
+    const prevSm = ch.strategicMemory ?? { keyEvidence: [], contradictions: [], alliances: [], suspectNotes: {} };
+    const nextSm = {
+      keyEvidence: [...prevSm.keyEvidence],
+      contradictions: [...prevSm.contradictions],
+      alliances: [...prevSm.alliances],
+      suspectNotes: { ...prevSm.suspectNotes },
+    };
+
+    if (stance === 'claim_role') {
+      nextSm.keyEvidence = [...nextSm.keyEvidence.slice(-5), `ج${entry.round}: ${entry.speakerName} لمّح أو أعلن عن دوره: "${compactQuote.slice(0, 80)}"`];
+    } else if (stance === 'accuse' && targetChar) {
+      nextSm.suspectNotes[entry.speakerSeatId] = `ج${entry.round}: اتهم ${targetChar.name}`;
+      // Detect reversal: speaker previously defended target!
+      const defendedBefore = ch.memories.some(
+        (m) => m.speakerId === String(entry.speakerSeatId) && m.targetId === String(targetChar.seatId) && (m.stance === 'defend' || m.stance === 'agree'),
+      );
+      if (defendedBefore) {
+        nextSm.contradictions = [
+          ...nextSm.contradictions.slice(-4),
+          `تناقض ج${entry.round}: ${entry.speakerName} دافع عن ${targetChar.name} سابقاً ثم انقلب واتهمه!`,
+        ];
+      }
+    } else if ((stance === 'defend' || stance === 'agree') && targetChar) {
+      const accusedBefore = ch.memories.some(
+        (m) => m.speakerId === String(entry.speakerSeatId) && m.targetId === String(targetChar.seatId) && m.stance === 'accuse',
+      );
+      if (accusedBefore) {
+        nextSm.contradictions = [
+          ...nextSm.contradictions.slice(-4),
+          `تناقض ج${entry.round}: ${entry.speakerName} اتهم ${targetChar.name} سابقاً ثم دافع عنه بدون سبب واضح!`,
+        ];
+      } else {
+        const pairNote = `تحالف محتمل ج${entry.round}: ${entry.speakerName} ساند ${targetChar.name}`;
+        if (!nextSm.alliances.includes(pairNote)) {
+          nextSm.alliances = [...nextSm.alliances.slice(-4), pairNote];
+        }
+      }
+    }
+
+    updated.strategicMemory = nextSm;
     return updated;
   });
+
+  // Update rolling compact matchSummary only on high-signal role claims or strong accusations
+  let nextSummary = match.matchSummary;
+  if (stance === 'claim_role' || (stance === 'accuse' && targetChar)) {
+    const line = stance === 'claim_role'
+      ? `ج${entry.round}: ${entry.speakerName} أثار حديثاً عن دوره.`
+      : `ج${entry.round}: ${entry.speakerName} وجّه اتهاماً مباشراً لـ ${targetChar?.name}.`;
+    const parts = nextSummary ? nextSummary.split(' | ').slice(-5) : [];
+    nextSummary = [...parts, line].join(' | ');
+  }
 
   return {
     ...match,
     characters,
+    matchSummary: nextSummary,
   };
 }
 
@@ -602,40 +659,51 @@ export function resolveNightPhase(match: MatchState): MatchState {
   }
 
   for (const ch of characters) {
+    const prevSm = ch.strategicMemory ?? { keyEvidence: [], contradictions: [], alliances: [], suspectNotes: {} };
     if (killedSeatId !== null) {
+      const evLine = `ج${match.round}: ${characters[killedSeatId].name} اتقتل ليلاً.`;
       ch.memories = [
-        ...ch.memories.slice(-23),
+        ...ch.memories.slice(-11),
         {
           round: match.round,
           phase: 'morning_announcement',
           speakerId: 'system',
-          speakerName: 'Host',
+          speakerName: 'المضيف',
           targetId: String(killedSeatId),
-          targetName: characters[killedSeatId].nameEn,
-          summary: `R${match.round}: ${characters[killedSeatId].nameEn} was murdered overnight.`,
+          targetName: characters[killedSeatId].name,
+          summary: evLine,
           type: 'death',
         },
       ];
+      ch.strategicMemory = {
+        ...prevSm,
+        keyEvidence: [...prevSm.keyEvidence.slice(-5), evLine],
+      };
     } else if (savedSeatId !== null) {
+      const evLine = `ج${match.round}: حدثت محاولة قتل ليلاً لكن الطبيب أنقذ الضحية.`;
       ch.memories = [
-        ...ch.memories.slice(-23),
+        ...ch.memories.slice(-11),
         {
           round: match.round,
           phase: 'morning_announcement',
           speakerId: 'system',
-          speakerName: 'Host',
-          summary: `R${match.round}: An attack occurred overnight, but the Doctor saved the target.`,
+          speakerName: 'المضيف',
+          summary: evLine,
           type: 'statement',
         },
       ];
+      ch.strategicMemory = {
+        ...prevSm,
+        keyEvidence: [...prevSm.keyEvidence.slice(-5), evLine],
+      };
     }
 
     if (ch.role === 'detective' && detectiveResult) {
       ch.privateNotes = [
         ...ch.privateNotes,
         detectiveResult.isKiller
-          ? `PRIVATE (R${match.round}): Investigated ${detectiveResult.targetName} (seat ${detectiveResult.targetSeatId}) -> CONFIRMED KILLER!`
-          : `PRIVATE (R${match.round}): Investigated ${detectiveResult.targetName} (seat ${detectiveResult.targetSeatId}) -> INNOCENT.`,
+          ? `سر خاص (ج${match.round}): فحصت ${detectiveResult.targetName} (مقعد ${detectiveResult.targetSeatId}) ← قاتل مؤكد!`
+          : `سر خاص (ج${match.round}): فحصت ${detectiveResult.targetName} (مقعد ${detectiveResult.targetSeatId}) ← بريء.`,
       ];
       ch.suspicionScores = { ...ch.suspicionScores };
       ch.trustScores = { ...ch.trustScores };
@@ -652,9 +720,17 @@ export function resolveNightPhase(match: MatchState): MatchState {
     }
   }
 
+  const nightSummaryLine = killedSeatId !== null
+    ? `ج${match.round}: قُتل ${characters[killedSeatId].name} ليلاً.`
+    : savedSeatId !== null
+      ? `ج${match.round}: الطبيب أنقذ هدف القتلة.`
+      : `ج${match.round}: ليلة هادئة.`;
+  const summaryParts = match.matchSummary ? match.matchSummary.split(' | ').slice(-5) : [];
+
   const nextState: MatchState = {
     ...match,
     characters,
+    matchSummary: [...summaryParts, nightSummaryLine].join(' | '),
     lastDoctorSavedSeatId: doctorTargetSeatId,
     nightActions: {
       ...match.nightActions,
@@ -749,30 +825,65 @@ export function applyVoteOutcome(match: MatchState, outcome: VoteRecord): MatchS
       eliminatedRound: match.round,
       eliminatedCause: 'vote',
     };
-    const voterList = Object.entries(outcome.votes)
+    const voterNames = Object.entries(outcome.votes)
       .filter(([, targetId]) => targetId === victim.seatId)
-      .map(([voterStr]) => match.characters[Number(voterStr)]?.nameEn ?? `#${voterStr}`)
-      .join(', ');
+      .map(([voterStr]) => match.characters[Number(voterStr)]?.name ?? `#${voterStr}`);
+    const voterList = voterNames.join('، ');
+    const evLine = `ج${match.round}: خرج ${victim.name} بالتصويت (صوّت ضده: ${voterList}).`;
+
     for (const ch of characters) {
+      const prevSm = ch.strategicMemory ?? { keyEvidence: [], contradictions: [], alliances: [], suspectNotes: {} };
+      const extraContradictions = [...prevSm.contradictions];
+      const extraAlliances = [...prevSm.alliances];
+
+      // Detect statement-vs-vote contradiction (defended victim then voted against them!)
+      for (const [voterStr, tId] of Object.entries(outcome.votes)) {
+        const voterName = match.characters[Number(voterStr)]?.name;
+        const targetName = match.characters[tId]?.name;
+        if (voterName && targetName) {
+          const defended = ch.memories.some(
+            (m) => m.speakerId === voterStr && m.targetId === String(tId) && (m.stance === 'defend' || m.stance === 'agree'),
+          );
+          if (defended) {
+            extraContradictions.push(`تناقض تصويت ج${match.round}: ${voterName} دافع عن ${targetName} ثم صوّت ضده!`);
+          }
+        }
+      }
+      if (voterNames.length >= 2) {
+        extraAlliances.push(`تصويت مشترك ج${match.round}: ${voterNames.slice(0, 3).join(' و')} صوّتوا ضد ${victim.name}`);
+      }
+
       ch.memories = [
-        ...ch.memories.slice(-23),
+        ...ch.memories.slice(-11),
         {
           round: match.round,
           phase: 'vote_result',
           speakerId: 'system',
-          speakerName: 'Vote',
+          speakerName: 'التصويت',
           targetId: String(victim.seatId),
-          targetName: victim.nameEn,
-          summary: `R${match.round}: ${victim.nameEn} was voted out (voted by: ${voterList}).`,
+          targetName: victim.name,
+          summary: evLine,
           type: 'vote',
         },
       ];
+      ch.strategicMemory = {
+        ...prevSm,
+        keyEvidence: [...prevSm.keyEvidence.slice(-5), evLine],
+        contradictions: extraContradictions.slice(-5),
+        alliances: extraAlliances.slice(-5),
+      };
     }
   }
+
+  const voteSummaryLine = outcome.eliminatedSeatId !== null
+    ? `ج${match.round}: طرد ${characters[outcome.eliminatedSeatId].name} بالتصويت.`
+    : `ج${match.round}: تعادل في التصويت.`;
+  const summaryParts = match.matchSummary ? match.matchSummary.split(' | ').slice(-5) : [];
 
   const nextState: MatchState = {
     ...match,
     characters,
+    matchSummary: [...summaryParts, voteSummaryLine].join(' | '),
     voteHistory: [...match.voteHistory, outcome],
     lastVoteOutcome: outcome,
     revoteCandidates: outcome.eliminatedSeatId === null && !outcome.isRevote ? outcome.tiedSeatIds : [],
@@ -945,9 +1056,10 @@ export function buildAgentPublicAndPrivateContext(
   return {
     round: match.round,
     phase: match.phase,
+    matchSummary: match.matchSummary || 'بداية المباراة — لم تُسجل أدلة حاسمة بعد.',
     self: {
       seatId: actor.seatId,
-      name: actor.nameEn,
+      name: actor.name,
       nativeName: actor.name,
       gender: actor.gender,
       nationality: actor.nationality,
@@ -960,29 +1072,37 @@ export function buildAgentPublicAndPrivateContext(
       primaryPersonality: actor.primaryPersonality,
       secondaryPersonality: actor.secondaryPersonality,
       partnerKiller: partnerKiller
-        ? { seatId: partnerKiller.seatId, name: partnerKiller.nameEn, alive: partnerKiller.alive }
+        ? { seatId: partnerKiller.seatId, name: partnerKiller.name, alive: partnerKiller.alive }
         : null,
       privateNotes: actor.privateNotes.slice(-6),
-      ownClaims: actor.ownClaims.slice(-5),
+      ownClaims: actor.ownClaims.slice(-4),
       suspectedKillers: actor.suspectedKillers.map((id) => ({
         seatId: id,
-        name: match.characters[id]?.nameEn ?? `#${id}`,
+        name: match.characters[id]?.name ?? `#${id}`,
         suspicion: actor.suspicionScores[id] ?? 50,
       })),
       currentTheory: actor.currentTheory,
-      memories: actor.memories.slice(-10).map((m) => m.summary),
+      // Layer 1: Compact short-term memories
+      memories: actor.memories.slice(-6).map((m) => m.summary),
+      // Layer 2: Strategic evidence, contradictions & voting alignments
+      strategicMemory: {
+        keyEvidence: (actor.strategicMemory?.keyEvidence ?? []).slice(-4),
+        contradictions: (actor.strategicMemory?.contradictions ?? []).slice(-4),
+        alliances: (actor.strategicMemory?.alliances ?? []).slice(-3),
+        suspectNotes: actor.strategicMemory?.suspectNotes ?? {},
+      },
       suspicionScores: actor.suspicionScores,
       trustScores: actor.trustScores,
     },
     alivePlayers: aliveList,
     eliminatedPlayers: deadList,
     votingHistorySummary: summarizeVotingHistory(match),
-    recentPublicDialogue: match.dialogueLog.slice(-8).map((d) => {
+    recentPublicDialogue: match.dialogueLog.slice(-6).map((d) => {
       const sp = match.characters[d.speakerSeatId];
       const tgt = d.targetSeatId !== undefined ? match.characters[d.targetSeatId] : undefined;
       return {
         round: d.round,
-        speaker: sp?.nameEn ?? d.speakerName,
+        speaker: sp?.name ?? d.speakerName,
         nationality: sp?.nationality ?? '',
         language: sp?.nativeLanguage ?? '',
         seatId: d.speakerSeatId,
@@ -990,13 +1110,13 @@ export function buildAgentPublicAndPrivateContext(
         emotion: d.speech.emotion,
         stance: d.stance ?? 'observation',
         targetSeatId: d.targetSeatId,
-        targetName: tgt?.nameEn,
+        targetName: tgt?.name,
       };
     }),
     killerPrivateChat:
       actor.role === 'killer'
-        ? match.killerChatLog.slice(-5).map((d) => ({
-            speaker: match.characters[d.speakerSeatId]?.nameEn ?? d.speakerName,
+        ? match.killerChatLog.slice(-4).map((d) => ({
+            speaker: match.characters[d.speakerSeatId]?.name ?? d.speakerName,
             text: d.text,
           }))
         : [],

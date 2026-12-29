@@ -115,13 +115,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <rect x="2" y="92" width="210" height="2.6" fill="url(#bladeAccent)" />
           </svg>
           <p className="mt-1 text-sm font-medium tracking-[0.2em] text-[#d8cab4] uppercase">
-            8 Countries · 8 Minds · One Killer
+            8 Arab Countries · 8 Dialects · One Killer
           </p>
           <p
             dir="rtl"
             className="mt-0.5 inline-block font-arabic text-base font-semibold tracking-normal text-[#c2b39f]"
           >
-            ترابيزة الشك · ٨ لاعبين من حول العالم
+            ترابيزة الشك · ٨ شخصيات عربية من دول ولهجات مختلفة
           </p>
 
           {/* Primary Action */}

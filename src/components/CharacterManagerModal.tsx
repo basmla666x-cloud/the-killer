@@ -22,16 +22,18 @@ interface CharacterManagerModalProps {
 }
 
 const COUNTRY_PRESETS = [
-  { nationality: 'Egypt', countryCode: 'EG', nativeLanguage: 'Egyptian Arabic', languageCode: 'ar-EG', textDirection: 'rtl' as TextDirection },
-  { nationality: 'Saudi Arabia', countryCode: 'SA', nativeLanguage: 'Saudi Arabic', languageCode: 'ar-SA', textDirection: 'rtl' as TextDirection },
-  { nationality: 'Morocco', countryCode: 'MA', nativeLanguage: 'Moroccan Darija', languageCode: 'ar-MA', textDirection: 'rtl' as TextDirection },
-  { nationality: 'United States', countryCode: 'US', nativeLanguage: 'American English', languageCode: 'en-US', textDirection: 'ltr' as TextDirection },
-  { nationality: 'United Kingdom', countryCode: 'GB', nativeLanguage: 'British English', languageCode: 'en-GB', textDirection: 'ltr' as TextDirection },
-  { nationality: 'France', countryCode: 'FR', nativeLanguage: 'French', languageCode: 'fr-FR', textDirection: 'ltr' as TextDirection },
-  { nationality: 'Germany', countryCode: 'DE', nativeLanguage: 'German', languageCode: 'de-DE', textDirection: 'ltr' as TextDirection },
-  { nationality: 'Spain', countryCode: 'ES', nativeLanguage: 'Spanish', languageCode: 'es-ES', textDirection: 'ltr' as TextDirection },
-  { nationality: 'Italy', countryCode: 'IT', nativeLanguage: 'Italian', languageCode: 'it-IT', textDirection: 'ltr' as TextDirection },
-  { nationality: 'Japan', countryCode: 'JP', nativeLanguage: 'Japanese', languageCode: 'ja-JP', textDirection: 'ltr' as TextDirection },
+  { nationality: 'مصر', countryCode: 'EG', nativeLanguage: 'اللهجة المصرية', languageCode: 'ar-EG', textDirection: 'rtl' as TextDirection },
+  { nationality: 'السعودية', countryCode: 'SA', nativeLanguage: 'اللهجة السعودية', languageCode: 'ar-SA', textDirection: 'rtl' as TextDirection },
+  { nationality: 'الأردن', countryCode: 'JO', nativeLanguage: 'اللهجة الأردنية', languageCode: 'ar-JO', textDirection: 'rtl' as TextDirection },
+  { nationality: 'لبنان', countryCode: 'LB', nativeLanguage: 'اللهجة اللبنانية', languageCode: 'ar-LB', textDirection: 'rtl' as TextDirection },
+  { nationality: 'سوريا', countryCode: 'SY', nativeLanguage: 'اللهجة السورية', languageCode: 'ar-SY', textDirection: 'rtl' as TextDirection },
+  { nationality: 'الكويت', countryCode: 'KW', nativeLanguage: 'اللهجة الكويتية', languageCode: 'ar-KW', textDirection: 'rtl' as TextDirection },
+  { nationality: 'المغرب', countryCode: 'MA', nativeLanguage: 'الدارجة المغربية', languageCode: 'ar-MA', textDirection: 'rtl' as TextDirection },
+  { nationality: 'العراق', countryCode: 'IQ', nativeLanguage: 'اللهجة العراقية', languageCode: 'ar-IQ', textDirection: 'rtl' as TextDirection },
+  { nationality: 'فلسطين', countryCode: 'PS', nativeLanguage: 'اللهجة الفلسطينية', languageCode: 'ar-PS', textDirection: 'rtl' as TextDirection },
+  { nationality: 'الجزائر', countryCode: 'DZ', nativeLanguage: 'الدارجة الجزائرية', languageCode: 'ar-DZ', textDirection: 'rtl' as TextDirection },
+  { nationality: 'تونس', countryCode: 'TN', nativeLanguage: 'اللهجة التونسية', languageCode: 'ar-TN', textDirection: 'rtl' as TextDirection },
+  { nationality: 'الإمارات', countryCode: 'AE', nativeLanguage: 'اللهجة الإماراتية', languageCode: 'ar-AE', textDirection: 'rtl' as TextDirection },
 ];
 
 export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
@@ -59,9 +61,10 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
     const newChar: CharacterTemplate = {
       ...template,
       id: newId,
-      name: 'New Player',
-      nameEn: 'New Player',
-      bio: 'Custom international contender.',
+      name: 'لاعب جديد',
+      nameEn: 'لاعب جديد',
+      textDirection: 'rtl',
+      bio: 'شخصية عربية مخصصة.',
       isCustom: true,
     };
     onUpdatePool([...pool, newChar]);
@@ -84,10 +87,10 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-5 py-4">
           <div>
             <h2 className="font-display text-lg sm:text-xl font-bold tracking-wide text-[#f4efe6]">
-              International Cast Manager
+              Pan-Arab Cast Manager
             </h2>
             <p className="mt-0.5 text-xs text-[#b8a995]">
-              {pool.length} Characters · {uniqueCountries} Countries · {males}M / {females}F — 8 distinct nations selected per match
+              {pool.length} Arab Characters · {uniqueCountries} Arab Countries · {males}M / {females}F — 8 distinct dialects per match
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -170,13 +173,13 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
                 />
                 <div className="flex-1 min-w-[200px]">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-xl font-bold text-[#f4efe6]">{selected.name}</h3>
-                    <span className="text-xs text-[#d4a359] inline-flex items-center gap-1">
+                    <h3 dir="rtl" className="font-arabic text-xl font-bold text-[#f4efe6]">{selected.name}</h3>
+                    <span dir="rtl" className="font-arabic text-xs text-[#d4a359] inline-flex items-center gap-1">
                       <Globe className="h-3 w-3" />
                       {selected.nationality} · {selected.nativeLanguage} ({selected.languageCode})
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-[#c2b39f]">{selected.bio}</p>
+                  <p dir="rtl" className="mt-1 font-arabic text-xs text-[#c2b39f] text-right">{selected.bio}</p>
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {(['calm', 'happy', 'laughing', 'angry', 'suspicious', 'surprised', 'sad', 'nervous', 'sarcastic'] as Emotion[]).map((em) => (
                       <button
@@ -208,33 +211,24 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
               {/* Fields */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs font-semibold text-[#d4a359]">Display Name (Native Script)</label>
+                  <label className="block text-xs font-semibold text-[#d4a359]">Display Name (Arabic)</label>
                   <input
                     type="text"
-                    dir={selected.textDirection || 'ltr'}
+                    dir="rtl"
                     value={selected.name}
-                    onChange={(e) => updateSelected({ name: e.target.value })}
-                    className="mt-1 w-full rounded-md border border-white/15 bg-[#0c0909] px-3 py-2 text-sm text-[#f4efe6]"
+                    onChange={(e) => updateSelected({ name: e.target.value, nameEn: e.target.value })}
+                    className="mt-1 w-full rounded-md border border-white/15 bg-[#0c0909] px-3 py-2 font-arabic text-sm text-[#f4efe6]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#d4a359]">Latin Name Label</label>
-                  <input
-                    type="text"
-                    value={selected.nameEn}
-                    onChange={(e) => updateSelected({ nameEn: e.target.value })}
-                    className="mt-1 w-full rounded-md border border-white/15 bg-[#0c0909] px-3 py-2 text-sm text-[#f4efe6]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#d4a359]">Country & Native Language</label>
+                  <label className="block text-xs font-semibold text-[#d4a359]">Arab Country & Dialect</label>
                   <select
                     value={selected.countryCode}
                     onChange={(e) => {
                       const preset = COUNTRY_PRESETS.find((p) => p.countryCode === e.target.value);
                       if (preset) updateSelected({ ...preset });
                     }}
-                    className="mt-1 w-full rounded-md border border-white/15 bg-[#0c0909] px-3 py-2 text-sm text-[#f4efe6]"
+                    className="mt-1 w-full rounded-md border border-white/15 bg-[#0c0909] px-3 py-2 font-arabic text-sm text-[#f4efe6]"
                   >
                     {COUNTRY_PRESETS.map((p) => (
                       <option key={p.countryCode} value={p.countryCode}>
@@ -258,9 +252,10 @@ export const CharacterManagerModal: React.FC<CharacterManagerModalProps> = ({
                   <label className="block text-xs font-semibold text-[#d4a359]">Dialect & Speech Style Hint</label>
                   <input
                     type="text"
+                    dir="rtl"
                     value={selected.dialectHint}
                     onChange={(e) => updateSelected({ dialectHint: e.target.value })}
-                    className="mt-1 w-full rounded-md border border-white/15 bg-[#0c0909] px-3 py-2 text-sm text-[#f4efe6]"
+                    className="mt-1 w-full rounded-md border border-white/15 bg-[#0c0909] px-3 py-2 font-arabic text-sm text-[#f4efe6]"
                   />
                 </div>
                 <div>

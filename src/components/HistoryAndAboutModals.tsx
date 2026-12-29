@@ -93,7 +93,7 @@ export const AboutModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <div className="flex items-start justify-between">
           <div>
             <h2 className="font-display text-2xl font-bold text-[#f4efe6]">About THE KILLER</h2>
-            <p className="mt-1 text-sm text-[#e8b878]">Multicultural Social Deduction · 8 Countries Around One Table</p>
+            <p className="mt-1 text-sm text-[#e8b878]">Pan-Arab Social Deduction · 12 Arab Countries & Authentic Dialects</p>
           </div>
           <button
             type="button"
@@ -107,16 +107,16 @@ export const AboutModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
         <div className="mt-5 space-y-4 text-sm leading-relaxed text-[#d4c7b3]">
           <p>
-            Every match generates a fresh cast of 8 characters from 8 different countries speaking naturally in their native languages and dialects — including Egyptian Arabic, Saudi Arabic, Moroccan Darija, American and British English, French, German, Spanish, Italian, and Japanese.
+            Every match selects a fresh cast of 8 Arab characters from 8 different Arab countries speaking naturally in their own colloquial dialects — Egypt, Saudi Arabia, Jordan, Lebanon, Syria, Kuwait, Morocco, Iraq, Palestine, Algeria, Tunisia, and the UAE.
           </p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
             <div className="rounded-lg border border-white/10 bg-[#171313] p-3.5">
-              <p className="font-semibold text-[#e8b878]">Memory & Deduction Engine</p>
-              <p className="mt-1 text-[#b8a995]">Every character remembers prior statements, their own claims, contradictions, and voting history with strict role-bounded knowledge.</p>
+              <p className="font-semibold text-[#e8b878]">Two-Layer Strategic Memory</p>
+              <p className="mt-1 text-[#b8a995]">Short-term recall tracks recent statements and votes while strategic memory surfaces contradictions, reversals, alliances, and role clues with strict secret isolation.</p>
             </div>
             <div className="rounded-lg border border-white/10 bg-[#171313] p-3.5">
-              <p className="font-semibold text-[#e8b878]">Streaming Speech & Native Voices</p>
-              <p className="mt-1 text-[#b8a995]">Dialogue streams instantly into compact speaker bubbles while nationality-matched Gemini TTS audio plays asynchronously with lip-sync.</p>
+              <p className="font-semibold text-[#e8b878]">Streaming RTL Speech & Early Voice</p>
+              <p className="mt-1 text-[#b8a995]">Arabic dialogue streams instantly into compact speaker-anchored bubbles while voice synthesis kicks off early on the first sentence with synchronized lip-sync.</p>
             </div>
           </div>
         </div>

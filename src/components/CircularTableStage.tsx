@@ -84,7 +84,7 @@ function getBubbleAnchorStyle(seatId: number, isCompact: boolean): {
       };
     }
     return {
-      style: { left: '50%', top: '50%', transform: 'translate(-50%, -50%)' },
+      style: { left: '50%', top: '36%', transform: 'translate(-50%, -50%)' },
       tailSide: seatId === 2 ? 'left' : 'right',
     };
   }
@@ -285,17 +285,17 @@ export const CircularTableStage: React.FC<CircularTableStageProps> = ({
             )}
 
             {match.phase === 'morning_announcement' && match.lastNightReport && !showSpeechBubble && (
-              <div className="anim-fade-up max-w-[260px] rounded-lg border border-[#d4a359]/40 bg-[#100c0b]/88 px-4 py-3 shadow-xl">
+              <div className="anim-fade-up max-w-[270px] rounded-lg border border-[#d4a359]/40 bg-[#100c0b]/88 px-4 py-3 shadow-xl">
                 <div className="mb-1 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#e8b878]">
                   {match.lastNightReport.savedSeatId !== null ? (
                     <HeartHandshake className="h-3.5 w-3.5 text-emerald-400" />
                   ) : (
                     <Skull className="h-3.5 w-3.5 text-[#ef4444]" />
                   )}
-                  <span>Round {match.round} Dawn</span>
+                  <span dir="rtl" className="font-arabic">فجر الجولة {match.round}</span>
                 </div>
-                <p className="text-xs font-medium leading-relaxed text-[#f4efe6]">
-                  {match.lastNightReport.textEn}
+                <p dir="rtl" className="font-arabic text-xs font-medium leading-relaxed text-[#f4efe6]">
+                  {match.lastNightReport.textAr}
                 </p>
               </div>
             )}
@@ -435,10 +435,8 @@ export const CircularTableStage: React.FC<CircularTableStageProps> = ({
                   />
                 )}
                 <span
-                  dir={ch.textDirection || 'ltr'}
-                  className={`whitespace-nowrap text-[11px] sm:text-xs font-semibold text-[#f4efe6] ${
-                    ch.textDirection === 'rtl' ? 'font-arabic' : 'font-sans'
-                  }`}
+                  dir={ch.textDirection || 'rtl'}
+                  className="whitespace-nowrap font-arabic text-[11px] sm:text-xs font-semibold text-[#f4efe6]"
                 >
                   {ch.name}
                 </span>
@@ -453,7 +451,7 @@ export const CircularTableStage: React.FC<CircularTableStageProps> = ({
             key={subtitleEntry.id}
             style={bubbleAnchor.style}
             className={`pointer-events-none absolute z-50 ${
-              isCompact ? 'w-[80vw] max-w-[270px]' : 'w-auto max-w-[275px] min-w-[175px]'
+              isCompact ? 'w-[74vw] max-w-[252px]' : 'w-auto max-w-[275px] min-w-[175px]'
             }`}
           >
             <div
@@ -465,12 +463,9 @@ export const CircularTableStage: React.FC<CircularTableStageProps> = ({
             >
               {/* Tiny header: speaker name + audio icon */}
               <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-semibold tracking-wide text-[#e8b878]">
-                <span
-                  dir={subtitleEntry.textDirection || 'ltr'}
-                  className={subtitleEntry.textDirection === 'rtl' ? 'font-arabic' : 'font-sans'}
-                >
+                <span dir="rtl" className="font-arabic">
                   {subtitleEntry.speakerName}
-                  {subtitleEntry.isPrivate ? ' · Whisper' : ''}
+                  {subtitleEntry.isPrivate ? ' · همس' : ''}
                 </span>
                 {(isGeneratingVoice || speakingAmplitude > 0.05) && (
                   <Volume2
@@ -481,16 +476,14 @@ export const CircularTableStage: React.FC<CircularTableStageProps> = ({
                 )}
               </div>
 
-              {/* Progressive streaming spoken text in speaker's native direction */}
+              {/* Progressive streaming spoken text in RTL Arabic */}
               <p
-                dir={subtitleEntry.textDirection || 'ltr'}
-                className={`text-[13px] leading-snug text-[#f4efe6] ${
-                  subtitleEntry.textDirection === 'rtl' ? 'font-arabic text-right' : 'font-sans text-left'
-                }`}
+                dir={subtitleEntry.textDirection || 'rtl'}
+                className="font-arabic text-right text-[13px] leading-snug text-[#f4efe6]"
               >
                 {subtitleText}
                 {isStreamingText && (
-                  <span className="ml-1 inline-block h-2 w-2 rounded-full bg-[#e8b878] align-middle animate-pulse" />
+                  <span className="mr-1 inline-block h-2 w-2 rounded-full bg-[#e8b878] align-middle animate-pulse" />
                 )}
               </p>
 

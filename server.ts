@@ -50,7 +50,8 @@ const STANCE_LIST: DialogueStance[] = [
 ];
 
 const ALLOWED_LANGUAGE_CODES = new Set([
-  'ar-EG', 'ar-SA', 'ar-MA', 'en-US', 'en-GB', 'fr-FR', 'de-DE', 'es-ES', 'it-IT', 'ja-JP',
+  'ar-EG', 'ar-SA', 'ar-JO', 'ar-LB', 'ar-SY', 'ar-KW',
+  'ar-MA', 'ar-IQ', 'ar-PS', 'ar-DZ', 'ar-TN', 'ar-AE',
 ]);
 
 // Simple LRU audio cache (max 60 synthesized WAVs)
@@ -111,8 +112,15 @@ function resolveVoice(requested?: string, gender?: string): string {
 
 function resolveLanguageCode(code?: string): string {
   if (typeof code === 'string' && ALLOWED_LANGUAGE_CODES.has(code)) return code;
-  if (typeof code === 'string' && /^[a-z]{2}-[A-Z]{2}$/.test(code)) return code;
-  return 'en-US';
+  if (typeof code === 'string' && /^ar-[A-Z]{2}$/.test(code)) return code;
+  return 'ar-EG';
+}
+
+function getFallbackTtsLanguageCode(code: string): string {
+  if (code === 'ar-SA' || code === 'ar-KW' || code === 'ar-AE' || code === 'ar-IQ' || code === 'ar-JO' || code === 'ar-LB' || code === 'ar-SY' || code === 'ar-PS') {
+    return 'ar-SA';
+  }
+  return 'ar-EG';
 }
 
 function buildEmotionSpeechStyle(
@@ -189,64 +197,81 @@ function buildMultilingualDialoguePrompts(params: {
 
   const roleDirective =
     self.role === 'killer'
-      ? `You are a SECRET KILLER (partner: ${self.partnerKiller?.name || 'none remaining'}). NEVER expose yourself or your partner! Deflect intelligently, blend in with plausible deductions, and steer suspicion subtly toward an innocent player using real evidence from the table.`
+      ? `You are a SECRET KILLER (partner: ${self.partnerKiller?.name || 'none remaining'}). NEVER expose yourself or your partner! Deflect intelligently, blend in with believable deductions, and subtly steer suspicion toward an innocent player using real evidence or contradictions from the table.`
       : self.role === 'detective'
-        ? `You are the SECRET DETECTIVE. Use your private investigation notes strategically. Only reveal your role if accusing a confirmed killer or defending yourself from elimination; otherwise guide the table with sharp questions.`
+        ? `You are the SECRET DETECTIVE. Use your private investigation notes strategically. Do NOT automatically reveal your identity unless you are accusing a confirmed killer with strong support OR defending yourself from elimination; otherwise steer the table with razor-sharp questions.`
         : self.role === 'doctor'
-          ? `You are the SECRET DOCTOR who saves one player each night. Protect smart town players and deduce killers carefully without painting a target on your own back.`
-          : `You are an INNOCENT CIVILIAN. You do NOT know who the killers are. Deduce honestly from statements, contradictions, and voting patterns.`;
+          ? `You are the SECRET DOCTOR who protects one player each night. Defend sharp town players and deduce killers carefully without making yourself an obvious night target.`
+          : `You are an INNOCENT CIVILIAN. You do NOT know who the killers are. Deduce honestly from statements, contradictions, alliances, and voting history.`;
 
-  const nativeLang = self.nativeLanguage || 'English';
-  const dialectHint = self.dialectHint || 'Speak naturally like a real native speaker.';
-  const country = self.nationality || 'International';
+  const nativeLang = self.nativeLanguage || 'اللهجة المصرية';
+  const dialectHint = self.dialectHint || 'تكلم بلهجة بلدك اليومية الطبيعية، بدون فصحى رسمية ولا ترجمة حرفية.';
+  const country = self.nationality || 'مصر';
 
-  const systemInstruction = `You are "${self.name}" (${self.gender}) from ${country}, playing the high-stakes social deduction game "THE KILLER" with 7 international players. Everyone at the table understands all languages spoken.
+  const systemInstruction = `You are "${self.name}" (${self.gender}) from ${country}, playing the high-stakes Arabic social deduction game "THE KILLER" with 7 other Arab players from different Arab countries. Everyone around the table understands all Arab dialects naturally.
 
-NATIVE LANGUAGE & VOICE:
-- Speak EXCLUSIVELY in **${nativeLang}** (${self.languageCode || 'en-US'}).
-- Dialect & style: ${dialectHint}
-- Sound like a real witty, sharp human from ${country} — NEVER sound translated, formal, robotic, or textbook.
+NATIVE ARAB DIALECT (CRITICAL — STRICTLY OBEY):
+- Speak EXCLUSIVELY in authentic colloquial **${nativeLang}** (${self.languageCode || 'ar-EG'}) from **${country}**.
+- Dialect guide: ${dialectHint}
+- NEVER speak formal Modern Standard Arabic (الفصحى)!
+- NEVER default to Egyptian Arabic unless your country IS Egypt!
+- Sound like a real, witty, observant Arab person from ${country} — zero stereotypes, zero literal translation, zero robotic phrasing.
 
-PERSONALITY:
+PERSONALITY & HUMOR:
 - Primary: ${p1.label} (${p1.toneDescription})
 - Secondary: ${p2.label} (${p2.toneDescription})
-- Feel free to use natural dry humor, sharp skepticism, playful teasing, or tension matching the moment.
+- Balance clever teasing, dry humor, sarcasm, and genuine deduction matching the exact tension of the moment.
 
 SECRET ROLE (strictly obey):
 ${roleDirective}
 
-REASONING & ANTI-FILLER RULES:
-1. Reference SPECIFIC prior statements, votes, or contradictions by player name! NEVER say generic filler like "I think he is suspicious", "We need to be careful", or "I don't trust anyone".
-2. Stay consistent with YOUR previous claims (listed below). If you change your mind, explicitly explain why.
-3. Vary length naturally: 1 crisp sentence for a sharp reaction or quip, up to 2 concise sentences (12–34 words max) for an accusation or defense.
-4. Choose a realistic emotion from: ${EMOTION_LIST.join(', ')}.
-5. Choose a stance from: ${STANCE_LIST.join(', ')}.`;
+TWO-LAYER INTELLIGENCE & ANTI-FILLER RULES:
+1. Respond DIRECTLY to what was just said AND use Layer 2 Strategic Memory (contradictions, alliances, role hints, voting reversals). Call out contradictions by player name!
+2. NEVER say generic filler like "أظن إنه مريب", "لازم نكون حذرين", "ما أثق بأحد", or "هو مش مريحني" without citing a specific statement, contradiction, silence, or vote.
+3. Stay consistent with YOUR own previous claims. If you change your mind about someone, give a believable reason why.
+4. Keep length natural and varied: 1 crisp punchy sentence for a joke/reaction/jab, or up to 2 sharp sentences (10–30 Arabic words max) for an accusation or defense.
+5. NEVER say seat numbers (like "مقعد 0" or "seat 0") aloud — address players strictly by name!
+6. Choose a realistic emotion from: ${EMOTION_LIST.join(', ')}.
+7. Choose a stance from: ${STANCE_LIST.join(', ')}.`;
 
   const recentDialogue = (context.recentPublicDialogue ?? [])
     .map(
       (d: any) =>
-        `  - [R${d.round}] ${d.speaker} (${d.nationality || d.language}) [${d.emotion}/${d.stance}${d.targetName ? ` -> ${d.targetName}` : ''}]: "${d.text}"`,
+        `  - [ج${d.round}] ${d.speaker} (${d.nationality || d.language}) [${d.emotion}/${d.stance}${d.targetName ? ` -> ${d.targetName}` : ''}]: "${d.text}"`,
     )
-    .join('\n') || '  (Opening statement of the round.)';
+    .join('\n') || '  (بداية الجولة — أول متحدث.)';
 
-  const ownClaims = (self.ownClaims ?? []).join('\n  - ') || 'None yet.';
-  const memories = (self.memories ?? []).slice(-6).join('\n  - ') || 'Match just began.';
-  const notes = (self.privateNotes ?? []).join(' | ') || 'None.';
+  const ownClaims = (self.ownClaims ?? []).join('\n  - ') || 'لا توجد تصريحات سابقة لك.';
+  const memories = (self.memories ?? []).slice(-6).join('\n  - ') || 'المباراة بدأت للتو.';
+  const notes = (self.privateNotes ?? []).join(' | ') || 'لا توجد ملاحظات سرية.';
   const suspects = (self.suspectedKillers ?? [])
     .map((s: any) => `${s.name} (${s.suspicion}%)`)
-    .join(', ') || 'Undecided';
+    .join(', ') || 'لم تتضح بعد';
+
+  const sm = self.strategicMemory ?? {};
+  const keyEvidence = (sm.keyEvidence ?? []).join('\n  - ') || 'لا توجد أدلة أدوار معلنة بعد.';
+  const contradictions = (sm.contradictions ?? []).join('\n  - ') || 'لم يُرصد تناقض صريح حتى الآن.';
+  const alliances = (sm.alliances ?? []).join('\n  - ') || 'لا توجد تحالفات واضحة بعد.';
 
   const userPrompt = `Phase: ${phaseLabel || context.phase} | Round ${context.round}.
-Alive: ${context.alivePlayers.map((p: any) => `${p.name} (seat ${p.seatId}, ${p.nationality})`).join(', ')}.
+Alive: ${context.alivePlayers.map((p: any) => `${p.nativeName || p.name} (seat ${p.seatId}, ${p.nationality})`).join(', ')}.
 Eliminated: ${context.eliminatedPlayers.length ? context.eliminatedPlayers.map((p: any) => `${p.name} (${p.cause} R${p.round})`).join(', ') : 'None yet'}.
-Your private role notes: ${notes}
-Your current theory: ${self.currentTheory || 'Forming initial impressions.'}
+Global Match Summary: ${context.matchSummary || 'بداية المباراة.'}
+Your private role notes (STRICTLY SECRET — never leak directly unless justified!): ${notes}
+Your current theory: ${self.currentTheory || 'أكوّن انطباعي الأولي.'}
 Your top suspects: ${suspects}
 Your previous claims (stay consistent!):
   - ${ownClaims}
+[LAYER 2 — STRATEGIC MEMORY]
+Key role evidence:
+  - ${keyEvidence}
+Detected contradictions (goldmine for sharp arguments!):
+  - ${contradictions}
+Observed alliances / mutual votes:
+  - ${alliances}
 Voting history:
-${context.votingHistorySummary || 'No votes completed yet.'}
-Key table memories:
+${context.votingHistorySummary || 'No completed votes yet.'}
+[LAYER 1 — SHORT-TERM MEMORY]
   - ${memories}
 Latest statements (react directly to what was just said!):
 ${recentDialogue}`;
@@ -258,6 +283,8 @@ function cleanDialogueOutput(raw: string): string {
   return raw
     .replace(/^["'«»“”]+/, '')
     .replace(/["'«»“”]+$/, '')
+    .replace(/\s*\(\s*(?:مقعد|المقعد|seat)\s*\d+\s*\)/gi, '')
+    .replace(/\s+([؟?!.،,])/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -331,13 +358,13 @@ async function createServer() {
       return res.status(503).json({ ok: false, error: 'GEMINI_API_KEY is not configured on the server.' });
     }
     const modelId = resolveTextModel(req.body?.modelId);
-    const languageLabel = typeof req.body?.nativeLanguage === 'string' ? req.body.nativeLanguage : 'Egyptian Arabic';
+    const languageLabel = typeof req.body?.nativeLanguage === 'string' ? req.body.nativeLanguage : 'اللهجة المصرية';
     const start = Date.now();
     try {
       const interaction = await ai.interactions.create({
         model: modelId,
-        input: `Say one short, witty, suspicious line (under 18 words) in natural colloquial ${languageLabel} as a player in a social deduction game.`,
-        system_instruction: `You are a sharp, natural speaker of ${languageLabel}. Output only the spoken line.`,
+        input: `قل جملة واحدة ذكية ومضحكة ومريبة (أقل من 18 كلمة) بـ ${languageLabel} العامية الطبيعية كأحد اللاعبين في لعبة كشف القاتل.`,
+        system_instruction: `You are a sharp, natural speaker of ${languageLabel}. Never use formal Fusha. Output only the spoken Arabic line.`,
         generation_config: { thinking_level: modelId === 'gemini-4-hydrogen' ? 'low' : 'minimal' },
         store: false,
       });
@@ -362,23 +389,25 @@ async function createServer() {
     const gender = req.body?.gender === 'female' ? 'female' : 'male';
     const voice = resolveVoice(req.body?.voiceName, gender);
     const languageCode = resolveLanguageCode(req.body?.languageCode || 'ar-EG');
-    const nativeLanguage = typeof req.body?.nativeLanguage === 'string' ? req.body.nativeLanguage : 'Egyptian Arabic';
+    const nativeLanguage = typeof req.body?.nativeLanguage === 'string' ? req.body.nativeLanguage : 'اللهجة المصرية';
     const emotion: Emotion = EMOTION_LIST.includes(req.body?.emotion) ? req.body.emotion : 'suspicious';
     const defaultSamples: Record<string, string> = {
-      'ar-EG': 'استنى بس، أنا لاحظت حاجة غريبة جداً في كلامك من أول الجولة.',
-      'ar-SA': 'ياخي كلامك فيه شي مو مريحني أبد، وضح لنا ليش سكت؟',
-      'ar-MA': 'شوف، راه كلامك ما دخلش ليا لراسي، علاش بدلتي رأيك؟',
-      'en-US': "Hold on—you're conveniently quiet whenever someone brings up last night's vote.",
-      'en-GB': "Bit rich coming from someone who barely said a word before the accusation, isn't it?",
-      'fr-FR': "Attends une seconde, tu viens vraiment de contredire ce que tu disais au premier tour ?",
-      'de-DE': 'Moment mal, du weichst der Frage schon zum zweiten Mal aus.',
-      'es-ES': 'Un momento, eso no cuadra con lo que dijiste hace dos minutos.',
-      'it-IT': 'Aspetta un attimo, hai appena cambiato versione senza motivo.',
-      'ja-JP': 'ちょっと待って、さっきの発言と矛盾してるんじゃない？',
+      'ar-EG': 'استنى بس يا عم، أنا لاحظت حاجة غريبة جداً في كلامك من أول الجولة.',
+      'ar-SA': 'ياخي كلامك فيه شي مو مريحني أبد، وضح لنا ليش سكت وقت الاتهام؟',
+      'ar-JO': 'يا زلمة إشي غريب والله، قبل شوي حكيت غير هيك بالمرة!',
+      'ar-LB': 'لحظة شوي، ليش حسّيتك عم تلف وتدور أول ما انفتح موضوع التصويت؟',
+      'ar-SY': 'لك دقيقة بس، كلامك هلأ ما عم يركب مع اللي قلته أول الجولة!',
+      'ar-KW': 'يا معود صج إنك تتهرب، عطنا الصج ولا تلف وتدور علينا.',
+      'ar-MA': 'بلاتي شوية، راه كلامك ما دخلش ليا لراسي، علاش بدلتي رأيك دابا؟',
+      'ar-IQ': 'لك عيني لحظة، هذا الحجي مو مال قبل شوية، شكو غيرت رأيك فجأة؟',
+      'ar-PS': 'استنى علي شوي، إنت قبل دقيقة حكيت إشي وهلق بتحكي عكسه!',
+      'ar-DZ': 'اصبر دقيقة خويا، هضرتك هادي فيها إنّ، علاش سكت كي سقسيناك؟',
+      'ar-TN': 'استنى شوية، كلامك توا مش كيف قبل، شكون اللي خلاك تبدل رايك؟',
+      'ar-AE': 'يا ريال لحظة، رمستك الحين غير عن اللي قلته في البداية، شو السالفة؟',
     };
     const sampleText = typeof req.body?.text === 'string' && req.body.text.trim()
       ? req.body.text.trim().slice(0, 240)
-      : defaultSamples[languageCode] ?? defaultSamples['en-US'];
+      : defaultSamples[languageCode] ?? defaultSamples['ar-EG'];
 
     const style = buildEmotionSpeechStyle(emotion, 0.85, undefined, gender, nativeLanguage);
     const finalText = formatTextWithVocalBurst(sampleText, emotion === 'laughing' ? 'laugh' : 'none', modelId);
@@ -448,7 +477,8 @@ async function createServer() {
     const style = buildEmotionSpeechStyle(emotion, intensity, deliveryStyle, gender, nativeLanguage, dialectHint);
     const formatted = formatTextWithVocalBurst(text, vocalTag, modelId);
 
-    const trySynthesize = async (mId: string) => {
+    const trySynthesize = async (mId: string, langOverride?: string) => {
+      const targetLang = langOverride || languageCode;
       const interaction = await audioAi.interactions.create({
         model: mId,
         input: [
@@ -460,7 +490,7 @@ async function createServer() {
         ],
         response_format: { type: 'audio' },
         generation_config: {
-          speech_config: [{ language: languageCode, voice }],
+          speech_config: [{ language: targetLang, voice }],
         },
         store: false,
       });
@@ -496,6 +526,19 @@ async function createServer() {
         setAudioCache(cacheKey, result);
         return res.json({ ok: true, ...result, cached: false, usedFallback: i > 0 });
       } catch (err) {
+        const info = extractApiError(err);
+        const fbLang = getFallbackTtsLanguageCode(languageCode);
+        if (info.status === 400 && fbLang !== languageCode) {
+          try {
+            const result = await trySynthesize(mId, fbLang);
+            setAudioCache(cacheKey, result);
+            return res.json({ ok: true, ...result, cached: false, usedFallback: true });
+          } catch (innerErr) {
+            recordTtsError(mId, innerErr);
+            lastErr = innerErr;
+            continue;
+          }
+        }
         recordTtsError(mId, err);
         lastErr = err;
       }
@@ -541,8 +584,8 @@ async function createServer() {
     const streamingPrompt = `${userPrompt}
 
 OUTPUT FORMAT (STRICT — follow exactly!):
-Line 1: META: {"emotion":"<emotion>","stance":"<stance>","targetSeatId":<int or -1>,"intensity":<0.3-1.0>,"vocalTag":"none","theory":"<short English internal theory under 14 words>","suspicionDelta":<int -15 to 25>}
-Line 2: <ONLY your natural spoken dialogue in ${context.self.nativeLanguage || 'English'}, zero quotes, zero labels, zero markdown>`;
+Line 1: META: {"emotion":"<emotion>","stance":"<stance>","targetSeatId":<int or -1>,"intensity":<0.3-1.0>,"vocalTag":"none","theory":"<short internal theory under 14 words>","suspicionDelta":<int -15 to 25>}
+Line 2: <ONLY your natural spoken dialogue in ${context.self.nativeLanguage || 'اللهجة المصرية'} (NO Fusha!), zero quotes, zero labels, zero markdown>`;
 
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -826,8 +869,8 @@ Line 2: <ONLY your natural spoken dialogue in ${context.self.nativeLanguage || '
     try {
       const interaction = await ai.interactions.create({
         model: chosenModel,
-        system_instruction: `You are SECRET KILLER "${context.self.name}" (${context.self.nationality}) whispering privately to your partner "${context.self.partnerKiller?.name || ''}" at night. Speak 1 very short natural sentence in ${context.self.nativeLanguage || 'English'}. Return JSON only.`,
-        input: `Round ${context.round}. Valid targets: ${validTargets.map((p: any) => `${p.name} (seat ${p.seatId})`).join(', ')}. Recent public talk: ${(context.recentPublicDialogue ?? []).slice(-4).map((d: any) => `${d.speaker}: ${d.text}`).join(' | ') || 'Night 1 opening'}. Partner whispers: ${(context.killerPrivateChat ?? []).map((m: any) => `${m.speaker}: ${m.text}`).join(' | ') || 'None yet'}. Pick who to eliminate and briefly why.`,
+        system_instruction: `You are SECRET KILLER "${context.self.name}" (${context.self.nationality}) whispering privately to your partner "${context.self.partnerKiller?.name || ''}" at night. Speak 1 very short natural colloquial sentence in ${context.self.nativeLanguage || 'اللهجة المصرية'} (NO Fusha!). Dialect: ${context.self.dialectHint || ''}. Return JSON only.`,
+        input: `Round ${context.round}. Valid targets: ${validTargets.map((p: any) => `${p.nativeName || p.name} (seat ${p.seatId})`).join(', ')}. Match summary: ${context.matchSummary || ''}. Key evidence: ${(context.self.strategicMemory?.keyEvidence ?? []).join(' | ') || 'None'}. Recent public talk: ${(context.recentPublicDialogue ?? []).slice(-4).map((d: any) => `${d.speaker}: ${d.text}`).join(' | ') || 'Night 1 opening'}. Partner whispers: ${(context.killerPrivateChat ?? []).map((m: any) => `${m.speaker}: ${m.text}`).join(' | ') || 'None yet'}. Pick the smartest player to eliminate (e.g. suspected Detective/Doctor or sharp voice) and briefly say why.`,
         generation_config: { thinking_level: chosenModel === 'gemini-4-hydrogen' ? 'low' : 'minimal' },
         response_format: { type: 'text', mime_type: 'application/json', schema },
         store: false,
@@ -868,9 +911,12 @@ Line 2: <ONLY your natural spoken dialogue in ${context.self.nativeLanguage || '
     try {
       const interaction = await ai.interactions.create({
         model: chosenModel,
-        system_instruction: `You are "${context.self.name}" (${context.self.nationality}), secret role "${context.self.role}". Cast your SECRET elimination vote. If you are a killer, NEVER vote for your partner (${context.self.partnerKiller?.name || 'none'}). Give a sharp 8–16 word reason in ${context.self.nativeLanguage || 'English'} referencing actual behavior.`,
+        system_instruction: `You are "${context.self.name}" (${context.self.nationality}), secret role "${context.self.role}". Cast your SECRET elimination vote. If you are a killer, NEVER vote for your partner (${context.self.partnerKiller?.name || 'none'}). Give a sharp 8–16 word reason in natural colloquial ${context.self.nativeLanguage || 'اللهجة المصرية'} (NO Fusha!) referencing actual contradictions, votes, or behavior.`,
         input: `Candidates: ${candidateNames}.
+Match summary: ${context.matchSummary || 'None'}.
 Private notes: ${(context.self.privateNotes ?? []).join(' | ') || 'None'}.
+Contradictions: ${(context.self.strategicMemory?.contradictions ?? []).join(' | ') || 'None'}.
+Alliances: ${(context.self.strategicMemory?.alliances ?? []).join(' | ') || 'None'}.
 Your theory: ${context.self.currentTheory || 'None'}.
 Voting history: ${context.votingHistorySummary || 'None'}.
 Recent claims: ${(context.recentPublicDialogue ?? []).slice(-6).map((d: any) => `${d.speaker}: ${d.text}`).join(' | ')}.`,
@@ -920,8 +966,8 @@ Recent claims: ${(context.recentPublicDialogue ?? []).slice(-6).map((d: any) => 
     try {
       const interaction = await ai.interactions.create({
         model: chosenModel,
-        system_instruction: `You are ${context.self.name}, role ${context.self.role}. ${roleTask} Return JSON only.`,
-        input: `Valid targets: ${listStr}. Notes: ${(context.self.privateNotes ?? []).join(' | ') || 'None'}. Recent talk: ${(context.recentPublicDialogue ?? []).slice(-4).map((d: any) => `${d.speaker}: ${d.text}`).join(' | ') || 'Round 1'}.`,
+        system_instruction: `You are ${context.self.name} (${context.self.nationality}), role ${context.self.role}. ${roleTask} Return JSON only.`,
+        input: `Valid targets: ${listStr}. Match summary: ${context.matchSummary || 'Round 1'}. Contradictions: ${(context.self.strategicMemory?.contradictions ?? []).join(' | ') || 'None'}. Notes: ${(context.self.privateNotes ?? []).join(' | ') || 'None'}. Recent talk: ${(context.recentPublicDialogue ?? []).slice(-4).map((d: any) => `${d.speaker}: ${d.text}`).join(' | ') || 'Round 1'}.`,
         generation_config: { thinking_level: chosenModel === 'gemini-4-hydrogen' ? 'low' : 'minimal' },
         response_format: { type: 'text', mime_type: 'application/json', schema },
         store: false,

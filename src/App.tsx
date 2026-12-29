@@ -87,57 +87,81 @@ function getQuickReplies(languageCode: string): string[] {
   switch (languageCode) {
     case 'ar-EG':
       return [
-        'استنى، كلامك دلوقتي متناقض مع اللي قلته!',
+        'استنى بس، كلامك دلوقتي متناقض مع اللي قلته!',
         'خلينا نراجع مين صوّت ضد مين الجولة اللي فاتت.',
-        'أنا بريء، ولسه مش مقتنع بالدفاع ده.',
+        'أنا بريء، ولسه مش مقتنع بالدفاع ده خالص.',
       ];
     case 'ar-SA':
       return [
         'لحظة، كلامك متناقض مع ردك الأول!',
         'خلونا نركز على اللي سكت وقت التصويت.',
-        'أنا بريء، وهالاتهام ما له دليل.',
+        'أنا بريء، وهالاتهام ما له أي دليل.',
+      ];
+    case 'ar-JO':
+      return [
+        'يا زلمة حكيك هسا عكس اللي قلته قبل شوي!',
+        'خلينا ننتبه لمين دافع عن مين بالجولة الماضية.',
+        'أنا بريء، ومش مقتنع بهالحجة بالمرة.',
+      ];
+    case 'ar-LB':
+      return [
+        'لحظة شوي، عم تناقض حالك من أول الجولة!',
+        'شوفوا مين عم يلف ويدور وقت التصويت.',
+        'أنا بريء، وهالتهمة ما إلها أي أساس.',
+      ];
+    case 'ar-SY':
+      return [
+        'لك دقيقة، كلامك هلأ مو متل اللي قلته قبل!',
+        'خلونا نشوف مين صوّت مع مين من البداية.',
+        'أنا بريء، ودفاعك ما عم يقنعني أبداً.',
+      ];
+    case 'ar-KW':
+      return [
+        'يا معود كلامك متناقض مع كلامك قبل شوي!',
+        'ركزوا على اللي ساكت ويبدّل رايه كل شوي.',
+        'أنا بريء، عطنا الصج ولا تلف وتدور.',
       ];
     case 'ar-MA':
       return [
-        'بلاتي، كلامك تبدّل دابا!',
-        'شوفو شكون صوّت على شكون قبل.',
-        'أنا بريء، ما عندكم حتى دليل.',
+        'بلاتي، كلامك تبدّل دابا على الأول!',
+        'شوفو شكون صوّت على شكون فالجولة اللي فاتت.',
+        'أنا بريء، ما عندكم حتى دليل ضدي.',
       ];
-    case 'fr-FR':
+    case 'ar-IQ':
       return [
-        "Attends, ça contredit ce que tu as dit avant !",
-        'Regardons qui a voté contre qui au dernier tour.',
-        "Je suis innocent — ta défense sonne faux.",
+        'لحظة، حجيك هذا عكس كلامك قبل شوية!',
+        'خلي نشوف منو يصوّت ويا منو من البداية.',
+        'أنا بريء، وهذا الاتهام ما بيه أي منطق.',
       ];
-    case 'de-DE':
+    case 'ar-PS':
       return [
-        'Moment, das widerspricht deiner ersten Aussage!',
-        'Schauen wir uns die letzten Stimmen genau an.',
-        'Ich bin unschuldig, das wirkt wie Ablenkung.',
+        'استنى شوي، موقفك هلق عكس كلامك الأول!',
+        'خلينا نراجع مين سكت لما انفتح التصويت.',
+        'أنا بريء، وهالحجة مش داخلة عقلي.',
       ];
-    case 'es-ES':
+    case 'ar-DZ':
       return [
-        'Espera, eso contradice lo que dijiste antes.',
-        'Revisemos quién votó contra quién.',
-        'Soy inocente, esa acusación no tiene base.',
+        'اصبر دقيقة، هضرتك تبدلت بين قبيل ودروك!',
+        'شوفو شكون راه يتهرب من الجواب الصريح.',
+        'أنا بريء، ما عندكم حتى حجة ضدي.',
       ];
-    case 'it-IT':
+    case 'ar-TN':
       return [
-        'Aspetta, hai appena cambiato versione!',
-        'Controlliamo chi ha votato chi prima.',
-        'Sono innocente, questa difesa non regge.',
+        'استنى شوية، كلامك توا مش كيف الأول بالكل!',
+        'خلينا نثبتو شكون صوّت ضد شكون.',
+        'أنا بريء، والدفاع متاعك مش مقنع.',
       ];
-    case 'ja-JP':
+    case 'ar-AE':
       return [
-        '待って、さっきの発言と矛盾してるよ。',
-        '前回の投票をもう一度整理しよう。',
-        '私は潔白だよ。その推理は無理がある。',
+        'لحظة، رمستك الحين غير عن اللي قلته قبل!',
+        'خلونا ننتبه للي يغيّر رايه وقت التصويت.',
+        'أنا بريء، وهالاتهام ما له دليل.',
       ];
     default:
       return [
-        'Wait—that contradicts what you just claimed!',
-        "Let's look at who actually voted together.",
-        "I'm innocent. That accusation feels forced.",
+        'استنى بس، كلامك متناقض مع اللي قلته قبل!',
+        'خلينا نراجع مين صوّت ضد مين الجولة اللي فاتت.',
+        'أنا بريء، ومش مقتنع بالدفاع ده.',
       ];
   }
 }
@@ -309,6 +333,7 @@ export default function App() {
       entry: DialogueEntry,
       speakerSeatId: number,
       token: number,
+      earlyVoicePromise?: Promise<Awaited<ReturnType<typeof synthesizeVoice>>> | null,
     ) => {
       const curMatch = matchRef.current;
       if (!curMatch) return;
@@ -318,20 +343,22 @@ export default function App() {
       let playedAudio = false;
       if (settingsRef.current.voiceEnabled && !mutedRef.current && !speaker.isHuman && entry.text.trim()) {
         setIsGeneratingVoice(true);
-        const voiceRes = await synthesizeVoice({
-          text: entry.text,
-          modelId: speaker.voiceModel,
-          fallbackModelId: settingsRef.current.fallbackVoiceModel,
-          voiceName: speaker.voiceName,
-          gender: speaker.gender,
-          languageCode: speaker.languageCode,
-          nativeLanguage: speaker.nativeLanguage,
-          dialectHint: speaker.dialectHint,
-          emotion: entry.speech.emotion,
-          intensity: entry.speech.intensity,
-          deliveryStyle: entry.speech.deliveryStyle,
-          vocalTag: entry.speech.vocalTag,
-        });
+        const voiceRes = earlyVoicePromise
+          ? await earlyVoicePromise
+          : await synthesizeVoice({
+              text: entry.text,
+              modelId: speaker.voiceModel,
+              fallbackModelId: settingsRef.current.fallbackVoiceModel,
+              voiceName: speaker.voiceName,
+              gender: speaker.gender,
+              languageCode: speaker.languageCode,
+              nativeLanguage: speaker.nativeLanguage,
+              dialectHint: speaker.dialectHint,
+              emotion: entry.speech.emotion,
+              intensity: entry.speech.intensity,
+              deliveryStyle: entry.speech.deliveryStyle,
+              vocalTag: entry.speech.vocalTag,
+            });
         setIsGeneratingVoice(false);
 
         if (runTokenRef.current !== token) return;
@@ -667,12 +694,20 @@ export default function App() {
 
             let latestStance: DialogueStance = 'observation';
             let latestTarget: number | undefined = undefined;
+            let latestEmotion = speaker.currentEmotion;
+            let latestIntensity = 0.72;
+            let latestVocalTag = 'none';
+            let earlyVoiceTriggered = false;
+            let earlyVoicePromise: Promise<Awaited<ReturnType<typeof synthesizeVoice>>> | null = null;
 
             const result = await streamAgentDialogue(cur, speaker, settingsRef.current, phaseLabel, {
               onMeta: (meta) => {
                 if (runTokenRef.current !== token) return;
                 latestStance = meta.stance;
                 latestTarget = meta.targetSeatId;
+                latestEmotion = meta.emotion;
+                latestIntensity = meta.intensity;
+                latestVocalTag = meta.vocalTag;
 
                 const reactions = settingsRef.current.listeningReactionsEnabled
                   ? computeContextualReactions(matchRef.current!, speaker.seatId, meta.targetSeatId, meta.emotion)
@@ -681,6 +716,11 @@ export default function App() {
                 if (meta.stance === 'accuse' && meta.targetSeatId !== undefined) {
                   setSmartCamera('accusation');
                   soundFx.playAccusationSting();
+                } else if (
+                  (meta.stance === 'joke' || meta.emotion === 'surprised' || meta.emotion === 'laughing') &&
+                  meta.targetSeatId !== undefined
+                ) {
+                  setSmartCamera('reaction');
                 } else {
                   setSmartCamera('speaker');
                 }
@@ -721,6 +761,37 @@ export default function App() {
                     ? { ...prev.currentDialogue, text: partialText }
                     : prev.currentDialogue,
                 }));
+
+                // Early async voice synthesis: start TTS on the first complete sentence/clause
+                // so audio begins without waiting for the entire text stream to conclude.
+                if (
+                  !earlyVoiceTriggered &&
+                  settingsRef.current.voiceEnabled &&
+                  !mutedRef.current &&
+                  partialText.length >= 22
+                ) {
+                  const sentenceEnd = partialText.match(/^(.*?[.!؟?])\s*/);
+                  const clauseEnd = partialText.length >= 42 ? partialText.match(/^(.*?[،,])\s*/) : null;
+                  const earlySnippet = (sentenceEnd?.[1] || clauseEnd?.[1] || '').trim();
+                  if (earlySnippet.length >= 18) {
+                    earlyVoiceTriggered = true;
+                    setIsGeneratingVoice(true);
+                    earlyVoicePromise = synthesizeVoice({
+                      text: earlySnippet,
+                      modelId: speaker.voiceModel,
+                      fallbackModelId: settingsRef.current.fallbackVoiceModel,
+                      voiceName: speaker.voiceName,
+                      gender: speaker.gender,
+                      languageCode: speaker.languageCode,
+                      nativeLanguage: speaker.nativeLanguage,
+                      dialectHint: speaker.dialectHint,
+                      emotion: latestEmotion,
+                      intensity: latestIntensity,
+                      deliveryStyle: `${speaker.nativeLanguage} conversational`,
+                      vocalTag: latestVocalTag,
+                    });
+                  }
+                }
               },
             });
 
@@ -746,7 +817,7 @@ export default function App() {
               timestamp: Date.now(),
             };
 
-            // Persist into every surviving player's structured memory & ownClaims!
+            // Persist into every surviving player's two-layer memory & ownClaims!
             commitMatch((prev) => {
               const withLog: MatchState = {
                 ...prev,
@@ -760,8 +831,8 @@ export default function App() {
               });
             });
 
-            // Now synthesize & play voice asynchronously while bubble remains visible
-            await playSpeechAudioAsync(finalEntry, speaker.seatId, token);
+            // Await early voice promise if already kicked off, otherwise synthesize full text
+            await playSpeechAudioAsync(finalEntry, speaker.seatId, token, earlyVoicePromise);
           }
 
           if (runTokenRef.current !== token) return;
@@ -1119,17 +1190,17 @@ export default function App() {
           {elimOutcome && (
             <div className="pointer-events-none fixed inset-x-0 bottom-6 z-40 flex justify-center px-4">
               <div className="anim-fade-up max-w-lg rounded-xl border border-[#d4a359]/45 bg-[#100b0b]/94 px-5 py-3 text-center shadow-2xl">
-                <p className="text-sm font-bold text-[#f4efe6]">
+                <p dir="rtl" className="font-arabic text-sm font-bold text-[#f4efe6]">
                   {elimOutcome.eliminatedSeatId !== null
-                    ? `${match.characters[elimOutcome.eliminatedSeatId]?.nameEn} has been eliminated!`
+                    ? `تم إقصاء ${match.characters[elimOutcome.eliminatedSeatId]?.name}!`
                     : elimOutcome.tiedSeatIds.length > 1
-                      ? 'Vote tied — moving to revote.'
-                      : 'No elimination this round.'}
+                      ? 'تعادل في التصويت — جولة إعادة.'
+                      : 'لا يوجد إقصاء هذه الجولة.'}
                 </p>
-                <div className="mt-1.5 flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-[11px] text-[#c2b39f]">
+                <div dir="rtl" className="mt-1.5 flex flex-wrap justify-center gap-x-3 gap-y-0.5 font-arabic text-[11px] text-[#c2b39f]">
                   {Object.entries(elimOutcome.votes).map(([vId, tId]) => (
                     <span key={vId}>
-                      {match.characters[Number(vId)]?.nameEn} → {match.characters[tId]?.nameEn}
+                      {match.characters[Number(vId)]?.name} ← {match.characters[tId]?.name}
                     </span>
                   ))}
                 </div>
@@ -1167,8 +1238,8 @@ export default function App() {
                       dir="auto"
                       value={humanInput}
                       onChange={(e) => setHumanInput(e.target.value)}
-                      placeholder={`Speak as ${humanChar.nativeLanguage} player (or any language)...`}
-                      className="flex-1 rounded-md border border-white/15 bg-[#090707] px-3 py-2 text-sm text-[#f4efe6] focus:outline-none focus:border-[#e8b878]"
+                      placeholder={`تكلّم بـ ${humanChar.nativeLanguage}...`}
+                      className="flex-1 rounded-md border border-white/15 bg-[#090707] px-3 py-2 font-arabic text-sm text-[#f4efe6] text-right focus:outline-none focus:border-[#e8b878]"
                     />
                     <button
                       type="submit"
@@ -1219,14 +1290,14 @@ export default function App() {
                 <h2 className="mt-1 font-display text-3xl font-bold text-[#f4efe6] capitalize">
                   {match.humanRole}
                 </h2>
-                <p className="mt-2 inline-flex items-center gap-1.5 text-xs text-[#c2b39f]">
+                <p dir="rtl" className="mt-2 inline-flex items-center gap-1.5 font-arabic text-xs text-[#c2b39f]">
                   <Globe className="h-3.5 w-3.5 text-[#d4a359]" />
                   <span>{humanChar.nationality} · {humanChar.nativeLanguage}</span>
                 </p>
                 {match.humanRole === 'killer' && (
-                  <p className="mt-2 text-sm text-[#fca5a5]">
-                    Partner Killer:{' '}
-                    {match.characters.find((c) => c.role === 'killer' && !c.isHuman)?.nameEn}
+                  <p dir="rtl" className="mt-2 font-arabic text-sm text-[#fca5a5]">
+                    شريكك القاتل:{' '}
+                    {match.characters.find((c) => c.role === 'killer' && !c.isHuman)?.name}
                   </p>
                 )}
                 <button
@@ -1399,7 +1470,7 @@ export default function App() {
                   <div className="space-y-2">
                     <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[#d4a359]">
                       <Users className="h-3.5 w-3.5" />
-                      <span>8 Countries · {maleCount}M / {femaleCount}F</span>
+                      <span>8 Arab Countries · {maleCount}M / {femaleCount}F</span>
                     </p>
                     {match.characters.map((ch) => {
                       const canSeeRole =
@@ -1415,14 +1486,14 @@ export default function App() {
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-[#f4efe6]">{ch.nameEn}</span>
+                            <span dir="rtl" className="font-arabic font-bold text-[#f4efe6]">{ch.name}</span>
                             {canSeeRole && (
                               <span className="capitalize text-[10px] font-semibold text-[#e8b878]">
                                 {ch.role}
                               </span>
                             )}
                           </div>
-                          <p className="mt-0.5 text-[11px] text-[#c2b39f]">
+                          <p dir="rtl" className="mt-0.5 font-arabic text-right text-[11px] text-[#c2b39f]">
                             {ch.nationality} · {ch.nativeLanguage}
                           </p>
                           <p className="mt-0.5 truncate text-[10px] text-[#8d8070]">
@@ -1462,14 +1533,12 @@ export default function App() {
                       match.dialogueLog.map((d) => (
                         <div key={d.id} className="rounded border border-white/8 bg-[#161212] px-3 py-2 text-xs">
                           <div className="flex items-center justify-between text-[10px] text-[#c2b39f]">
-                            <span className="font-bold text-[#e8b878]">{d.speakerName}</span>
+                            <span dir="rtl" className="font-arabic font-bold text-[#e8b878]">{d.speakerName}</span>
                             <span>R{d.round} · {d.stance || d.speech.emotion}</span>
                           </div>
                           <p
-                            dir={d.textDirection || 'ltr'}
-                            className={`mt-1 leading-relaxed text-[#f4efe6] ${
-                              d.textDirection === 'rtl' ? 'font-arabic text-right' : 'text-left'
-                            }`}
+                            dir="rtl"
+                            className="mt-1 font-arabic text-right leading-relaxed text-[#f4efe6]"
                           >
                             {d.text}
                           </p>
@@ -1548,16 +1617,17 @@ export default function App() {
                 </div>
 
                 {/* Role & nationality reveal grid */}
-                <div className="mt-4 grid grid-cols-2 gap-2 text-left text-xs sm:grid-cols-4">
+                <div className="mt-4 grid grid-cols-2 gap-2 text-right text-xs sm:grid-cols-4">
                   {match.characters.map((ch) => (
                     <div
                       key={ch.seatId}
+                      dir="rtl"
                       className="rounded-md border border-white/10 bg-[#161212] px-2.5 py-2"
                     >
-                      <p className="font-bold text-[#f4efe6] truncate">{ch.nameEn}</p>
+                      <p className="font-arabic font-bold text-[#f4efe6] truncate">{ch.name}</p>
                       <p className="capitalize text-[11px] text-[#e8b878]">{ch.role}</p>
-                      <p className="truncate text-[10px] text-[#9c8e7c]">
-                        {ch.nationality} · {ch.alive ? 'Survived' : 'Out'}
+                      <p className="font-arabic truncate text-[10px] text-[#9c8e7c]">
+                        {ch.nationality} · {ch.alive ? 'ناجٍ' : 'خارج اللعبة'}
                       </p>
                     </div>
                   ))}
